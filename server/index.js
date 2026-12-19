@@ -43,7 +43,10 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong on the server.' });
 });
 
-if (require.main === module) {
+// Startup: demo data / director login. Runs on every load, not only `node server/index.js`:
+// Hostinger loads the entry file through its own wrapper, so require.main is not this module there.
+// Skipped under `node --test` (tests create their own users).
+if (!process.env.NODE_TEST_CONTEXT) {
   const { get } = require('./db');
   const { run } = require('./db');
   const { hashPassword } = require('./core');
@@ -66,6 +69,9 @@ if (require.main === module) {
       console.log(`Reset the password and Meet Director role for ${adminEmail}`);
     }
   }
+}
+
+if (require.main === module) {
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log(`Swim Meet Manager running on http://localhost:${port}`));
 }
