@@ -104,7 +104,7 @@ if (!process.env.NODE_TEST_CONTEXT) {
     const u = get('SELECT id FROM users WHERE email = ?', adminEmail);
     if (!u) {
       run(`INSERT INTO users (name, email, password_hash, role) VALUES ('Super Admin', ?, ?, 'admin')`, adminEmail, hashPassword(adminPw));
-      console.log(`Created the Meet Director login ${adminEmail}`);
+      console.log(`Created the Super Admin login ${adminEmail}`);
     } else if (process.env.RESET_ADMIN_PASSWORD === '1') {
       run(`UPDATE users SET password_hash = ?, role = 'admin' WHERE id = ?`, hashPassword(adminPw), u.id);
       console.log(`Reset the password and Meet Director role for ${adminEmail}`);

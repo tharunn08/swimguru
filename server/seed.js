@@ -1,7 +1,7 @@
 // Demo and showcase data.
 //  - seed({ logins: true })  : local trial — everything below plus demo logins (password "password"). `npm run seed` resets to this.
 //  - seedShowcase()          : a new live site — demo academies, store catalogue and meets, with NO demo logins.
-//    Runs once (settings.content_seeded). Delete or edit the demo records from the portals; replace the stand-in photos.
+//    Each part runs once, only into an empty table (settings.seeded_*). Delete or edit the demo records from the portals; replace the stand-in photos.
 const { all, get, run, tx } = require('./db');
 const { hashPassword, slugify } = require('./core');
 
@@ -311,19 +311,28 @@ function seed({ reset = false, logins = true } = {}) {
       run(`INSERT INTO users (name, email, password_hash, role) VALUES ('Store Manager', 'store@swimmeet.local', ?, 'store')`, hashPassword('password'));
       seedOrders();
     }
-    run(`INSERT INTO settings (key, value) VALUES ('content_seeded', '1') ON CONFLICT (key) DO UPDATE SET value = '1'`);
+    for (const k of ['seeded_meets', 'seeded_academies', 'seeded_store']) run(`INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING`, k);
   });
   console.log(logins ? 'Demo data loaded. All demo accounts use the password "password".' : 'Showcase content loaded (no demo logins).');
 }
 
-// A brand-new live site: load the showcase content once, without demo logins.
+// A live site: load each part of the showcase content once, and only into an empty table, so nothing the
+// owner created is touched. Each part remembers that it ran (settings.seeded_<part>), so deleted demo
+// records never come back.
 function seedShowcase() {
-  if (get(`SELECT value FROM settings WHERE key = 'content_seeded'`)) return;
-  if (get('SELECT id FROM organizations LIMIT 1') || get('SELECT id FROM products LIMIT 1') || get('SELECT id FROM competitions LIMIT 1')) {
-    run(`INSERT INTO settings (key, value) VALUES ('content_seeded', '1') ON CONFLICT (key) DO NOTHING`);
-    return;
+  const parts = [
+    ['meets', 'competitions', () => seedMeets({ logins: false })],
+    ['academies', 'organizations', () => seedAcademies({ logins: false })],
+    ['store', 'products', () => seedStore()],
+  ];
+  for (const [part, table, load] of parts) {
+    const key = `seeded_${part}`;
+    if (get('SELECT value FROM settings WHERE key = ?', key)) continue;
+    try {
+      if (!get(`SELECT id FROM ${table} LIMIT 1`)) { tx(load); console.log(`Showcase ${part} loaded (no demo logins).`); }
+    } catch (e) { console.error(`Showcase ${part} skipped:`, e.message); }
+    run(`INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING`, key);
   }
-  seed({ logins: false });
 }
 
 if (require.main === module) seed({ reset: true });
