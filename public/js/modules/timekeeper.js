@@ -25,7 +25,7 @@ export async function render(view) {
   const st = saved();
   const comp = comps.find((c) => c.id === st.c) || comps.find((c) => c.status === 'running') || comps[0];
   const myLane = (await api(`/competitions/${comp.id}/my-lane`)).lane;
-  view.innerHTML = `<div class="page narrow tk"><h1>⏱️ Lane ${myLane ?? '?'} timekeeper</h1><div id="tkbody"></div></div>`;
+  view.innerHTML = `<div class="page narrow tk"><h1>Lane ${myLane ?? '?'} timekeeper</h1><div id="tkbody"></div></div>`;
   const body = $('#tkbody', view);
   let sheet = [];
   let editing = false; // timekeeper chose to edit a time that's already saved
@@ -86,7 +86,7 @@ export async function render(view) {
           <label><input id="thh" inputmode="numeric" maxlength="2" value="${hh}" aria-label="Hundredths"><small>1/100</small></label>
         </div>
         <div class="seg status-seg">${['OK', 'DNF'].map((x) => `<label><input type="radio" name="rs" value="${x}" ${(stopped ? 'OK' : entry.result_status === 'DNF' ? 'DNF' : 'OK') === x ? 'checked' : ''}> ${x === 'OK' ? 'Finished' : x}</label>`).join('')}</div>
-        <button class="btn primary big block" id="saveTime">💾 Save time</button>
+        <button class="btn primary big block" id="saveTime">Save time</button>
         ${editing ? '<button class="btn ghost block" id="cancelEdit">Cancel</button>' : ''}
       </section>` : ''}
 

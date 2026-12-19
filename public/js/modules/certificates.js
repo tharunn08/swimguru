@@ -11,7 +11,7 @@ const SAMPLE = { name: 'Ananya Sharma', team: 'Blue Sharks SC', event: 'Girls 11
 
 const fill = (tpl, r) => esc(tpl).replace(/\{(\w+)\}/g, (m, k) => (k === 'date' ? esc(fmtDate(r.date)) : r[k] !== undefined ? `<b>${esc(r[k])}</b>` : m));
 const pageSize = (d) => { const [w, h] = PAPER[d.paper] || PAPER.A4; return d.orientation === 'portrait' ? [h, w] : [w, h]; };
-const medalFor = (p) => ({ 1: ['🥇', 'gold'], 2: ['🥈', 'silver'], 3: ['🥉', 'bronze'] }[p] || ['🏅', 'other']);
+const medalFor = (p) => ({ 1: ['', 'gold'], 2: ['', 'silver'], 3: ['', 'bronze'] }[p] || ['', 'other']);
 
 // One certificate page. `screen` adds the scanned background for pre-printed layouts (never printed).
 export function certHtml(d, r, { screen = false } = {}) {
@@ -91,7 +91,7 @@ async function printTab(box, templates) {
       ${field('3rd place', select('t3', tOpts, templates[0].id))}
       ${field('Other places / participation', select('t0', tOpts, templates[0].id))}
     </div><p class="muted">Choose a "Pre-printed stock" design to print only the names, events, places and times onto certificates you already have printed.</p></fieldset>
-    <div class="row gap wrap"><button type="button" class="btn" id="load">Show recipients</button><button class="btn primary" id="go">🖨️ Print certificates</button></div></form>
+    <div class="row gap wrap"><button type="button" class="btn" id="load">Show recipients</button><button class="btn primary" id="go">Print certificates</button></div></form>
     <div id="recips"></div></div>`;
   const pc = $('#pc', box), pe = $('#pe', box);
   const loadEvents = async () => {
@@ -168,7 +168,7 @@ function editor(t, reload) {
         <table class="table small fields-table"><thead><tr><th>Print</th><th>Field</th><th>X mm</th><th>Y mm</th><th>Size pt</th></tr></thead><tbody>
         ${Object.entries(d.fields).map(([k, f]) => `<tr><td><input type="checkbox" data-f="${k}" data-p="show" ${f.show ? 'checked' : ''} aria-label="Print ${FIELD_LABEL[k]}"></td><td>${FIELD_LABEL[k]}</td>
           ${['x', 'y', 'size'].map((p) => `<td><input type="number" step="0.5" data-f="${k}" data-p="${p}" value="${f[p]}" aria-label="${FIELD_LABEL[k]} ${p}"></td>`).join('')}</tr>`).join('')}</tbody></table>
-        <button type="button" class="btn small" id="testp">🖨️ Print alignment test on plain paper</button>`
+        <button type="button" class="btn small" id="testp">Print alignment test on plain paper</button>`
       : `<div class="grid3">${field('Main colour', input('primary', d.primary, 'type="color"'))}${field('Accent', input('accent', d.accent, 'type="color"'))}${field('Background', input('background', d.background, 'type="color"'))}</div>
         ${field('Title', input('title', d.title))}${field('Line above name', input('subtitle', d.subtitle))}
         ${field('Main text', `<textarea name="body" rows="3">${esc(d.body)}</textarea>`, 'Placeholders: {name} {event} {place_text} {time} {competition} {venue} {date} {team}')}
@@ -212,7 +212,7 @@ async function mine(box, templates, staffPreview = false) {
       ${!list.length ? empty('Certificates appear here when you finish in a placing position at a meet.') : `
       <div class="card"><label class="field"><span>Result</span><select id="mr">${list.map((r, i) => `<option value="${i}" ${r === rec ? 'selected' : ''}>${esc(r.name)} · ${esc(r.place_text)} · ${esc(r.event)} · ${esc(r.competition)}${r.official === false ? ' (provisional)' : ''}</option>`).join('')}</select></label>
       <h3>Choose a design</h3><div class="gallery choose">${choices.map((t) => `<button class="design-pick ${t === chosen ? 'on' : ''}" data-t="${t.id}" aria-pressed="${t === chosen}">${thumb(t, rec)}<span>${esc(t.name)}</span></button>`).join('')}</div>
-      <button class="btn primary big" id="pr">🖨️ Print or save as PDF</button></div>`}</div>`;
+      <button class="btn primary big" id="pr">Print or save as PDF</button></div>`}</div>`;
     $('#mr', box)?.addEventListener('change', (e) => { rec = list[Number(e.target.value)]; draw(); });
     $$('[data-t]', box).forEach((b) => b.addEventListener('click', () => { chosen = choices.find((t) => t.id === Number(b.dataset.t)); draw(); }));
     $('#pr', box)?.addEventListener('click', () => printCerts([[chosen.design, rec]]));

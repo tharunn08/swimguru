@@ -12,7 +12,8 @@ export async function render(view, { pattern }) {
 function goAfterLogin() {
   const next = sessionStorage.getItem('after_login');
   sessionStorage.removeItem('after_login');
-  const home = { timekeeper: '#/timer', referee: '#/referee', clerk: '#/clerk', judge: '#/judge', coach: '#/swimmers', club: '#/club' }[state.user.role] || '#/';
+  const home = { admin: '#/platform', academy: '#/academy', store: '#/store-admin', timekeeper: '#/timer', referee: '#/referee', clerk: '#/clerk', judge: '#/judge',
+    coach: state.user.org_id ? '#/attendance' : '#/swimmers', club: '#/club', parent: '#/memberships', swimmer: '#/memberships' }[state.user.role] || '#/';
   location.hash = next && next !== '#/login' ? next : home;
 }
 
@@ -20,7 +21,7 @@ function login(view, demo) {
   view.innerHTML = `<div class="page narrow">
     <div class="card auth-card">
       <h1>Log in</h1>
-      <p class="muted">One login page for meet officials, club admins, coaches, swimmers and parents. You'll see the screens for your role. Spectators don't need to log in to see heat sheets and live results.</p>
+      <p class="muted">One login for academy staff, coaches, meet officials, store staff, swimmers and parents. You see the screens for your role.</p>
       <form id="f">
         ${field('Email', input('email', '', 'type="email" required autocomplete="username"'))}
         ${field('Password', input('password', '', 'type="password" required autocomplete="current-password"'))}
@@ -29,7 +30,7 @@ function login(view, demo) {
       <p class="center">New swimmer? <a href="#/register">Register here</a> · New club? <a href="#/register-club">Register your club</a></p>
       ${demo ? `<details class="demo"><summary>Demo accounts</summary>
         <p class="muted">All use the password <code>password</code>. Tap one to fill it in.</p>
-        <div class="chips">${['admin', 'operator', 'referee', 'clerk', 'timer', 'judge', 'coach', 'parent', 'swimmer'].map((r) =>
+        <div class="chips">${['admin', 'academy', 'coach3', 'store', 'operator', 'referee', 'clerk', 'timer', 'judge', 'coach', 'parent', 'swimmer'].map((r) =>
           `<button type="button" class="chip" data-email="${r}@swimmeet.local">${r}@swimmeet.local</button>`).join('')}</div>
       </details>` : ''}
     </div></div>`;

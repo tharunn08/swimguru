@@ -45,7 +45,7 @@ export async function render(view, { id }) {
   return () => { es.close(); clearInterval(poll); };
 }
 
-const medal = (p) => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[p] || p || '');
+const medal = (p) => ({ 1: '', 2: '', 3: '' }[p] || p || '');
 
 function eventCard(e) {
   const res = e.results;

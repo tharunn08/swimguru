@@ -30,8 +30,8 @@ export async function render(view) {
     </div>
     ${active ? `<div class="row gap wrap quick">
       <button class="btn primary" id="upload">⬆ Upload swimmers (Excel)</button>
-      <a class="btn" href="#/swimmers">🏊 Swimmers</a>
-      <a class="btn" href="#/entries">📝 Enter events</a>
+      <a class="btn" href="#/swimmers">Swimmers</a>
+      <a class="btn" href="#/entries">Enter events</a>
       <a class="btn ghost" href="/api/import/swimmers/template.xlsx" download>⬇ Excel template</a></div>` : ''}
     <div class="grid-main">
       <section class="card"><h2>Club details</h2>

@@ -7,16 +7,26 @@ const {
 } = require('../core');
 
 const r = express.Router();
-const ROLES = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'club', 'swimmer', 'parent'];
+const ROLES = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'club', 'swimmer', 'parent', 'academy', 'store'];
 
 function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '')); }
 
+// Slow down password guessing: 10 failed attempts per email + IP in 15 minutes.
+const failed = new Map();
 r.post('/auth/login', h((req, res) => {
   const { email, password } = req.body || {};
+  const key = `${req.ip}|${String(email || '').toLowerCase()}`;
+  const now = Date.now();
+  const recent = (failed.get(key) || []).filter((t) => now - t < 15 * 60000);
+  if (recent.length >= 10) throw bad('Too many attempts. Wait 15 minutes and try again.');
+  const known = get('SELECT * FROM users WHERE email = ?', String(email || '').trim());
+  if (!known || !verifyPassword(String(password || ''), known.password_hash)) { recent.push(now); failed.set(key, recent); }
+  else failed.delete(key);
   const u = get('SELECT * FROM users WHERE email = ?', String(email || '').trim());
   if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw bad('Email or password is incorrect.');
   createSession(res, u.id);
-  res.json({ user: { id: u.id, name: u.name, email: u.email, role: u.role, team_id: u.team_id } });
+  require('../core').audit({ user: u, ip: req.ip }, 'auth.login', 'user', u.id);
+  res.json({ user: { id: u.id, name: u.name, email: u.email, role: u.role, team_id: u.team_id, org_id: u.org_id } });
 }));
 
 r.post('/auth/logout', h((req, res) => { destroySession(req, res); res.json({ ok: true }); }));
@@ -28,6 +38,7 @@ const clubOf = (user) => (user && user.team_id
 r.get('/auth/me', h((req, res) => res.json({
   user: req.user || null,
   club: clubOf(req.user),
+  org: req.user && req.user.org_id ? get('SELECT id, name, slug, status FROM organizations WHERE id = ?', req.user.org_id) || null : null,
   // The login page lists the demo accounts only while they exist.
   demo: !!get(`SELECT id FROM users WHERE email LIKE '%@swimmeet.local' LIMIT 1`),
 })));
@@ -94,8 +105,8 @@ r.post('/auth/password', requireAuth, h((req, res) => {
 
 // --- User management (management login only) ---
 r.get('/users', requireRole('admin'), h((req, res) => {
-  res.json(all(`SELECT u.id, u.name, u.email, u.role, u.team_id, t.name AS team_name, u.created_at
-                FROM users u LEFT JOIN teams t ON t.id = u.team_id ORDER BY u.role, u.name`));
+  res.json(all(`SELECT u.id, u.name, u.email, u.role, u.team_id, t.name AS team_name, u.org_id, o.name AS org_name, u.created_at
+                FROM users u LEFT JOIN teams t ON t.id = u.team_id LEFT JOIN organizations o ON o.id = u.org_id ORDER BY u.role, u.name`));
 }));
 
 r.post('/users', requireRole('admin'), h((req, res) => {
@@ -103,8 +114,10 @@ r.post('/users', requireRole('admin'), h((req, res) => {
   if (!b.name || !validEmail(b.email) || !ROLES.includes(b.role) || !b.password || String(b.password).length < 6)
     throw bad('Name, valid email, role and a password of at least 6 characters are required.');
   if (get('SELECT id FROM users WHERE email = ?', b.email.trim())) throw bad('That email is already registered.');
-  const u = run('INSERT INTO users (name, email, password_hash, role, team_id) VALUES (?,?,?,?,?)',
-    b.name.trim(), b.email.trim(), hashPassword(b.password), b.role, nz(b.team_id));
+  if (b.role === 'academy' && !nz(b.org_id)) throw bad('Choose the academy this admin manages.');
+  const u = run('INSERT INTO users (name, email, password_hash, role, team_id, org_id) VALUES (?,?,?,?,?,?)',
+    b.name.trim(), b.email.trim(), hashPassword(b.password), b.role, nz(b.team_id), nz(b.org_id));
+  require('../core').audit(req, 'user.create', 'user', Number(u.lastInsertRowid), `${b.email} (${b.role})`);
   res.json({ id: Number(u.lastInsertRowid) });
 }));
 
@@ -113,15 +126,17 @@ r.put('/users/:id', requireRole('admin'), h((req, res) => {
   const u = get('SELECT * FROM users WHERE id = ?', req.params.id);
   if (!u) throw notFound();
   if (b.role && !ROLES.includes(b.role)) throw bad('Unknown role.');
-  run('UPDATE users SET name = ?, role = ?, team_id = ? WHERE id = ?',
-    b.name || u.name, b.role || u.role, b.team_id === undefined ? u.team_id : nz(b.team_id), u.id);
+  run('UPDATE users SET name = ?, role = ?, team_id = ?, org_id = ? WHERE id = ?',
+    b.name || u.name, b.role || u.role, b.team_id === undefined ? u.team_id : nz(b.team_id), b.org_id === undefined ? u.org_id : nz(b.org_id), u.id);
   if (b.password) run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(b.password), u.id);
+  require('../core').audit(req, 'user.update', 'user', u.id, { role: b.role || u.role, password_reset: !!b.password });
   res.json({ ok: true });
 }));
 
 r.delete('/users/:id', requireRole('admin'), h((req, res) => {
   if (Number(req.params.id) === req.user.id) throw bad('You cannot delete your own account.');
   run('DELETE FROM users WHERE id = ?', req.params.id);
+  require('../core').audit(req, 'user.delete', 'user', Number(req.params.id));
   res.json({ ok: true });
 }));
 

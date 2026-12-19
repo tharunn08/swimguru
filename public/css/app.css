@@ -1,10 +1,16 @@
-/* Swim Meet Manager — mobile-first styles */
+/* Swim Guru portals (management, officials, families) — mobile-first. Shares tokens and type with the website. */
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Schibsted Grotesk"; src: url(/fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 :root {
-  --blue: #0b4f8a; --blue-2: #0e6bb8; --aqua: #19a7ce; --ink: #15202b; --muted: #5b6b7a; --line: #dde4ea;
-  --bg: #f3f7fa; --card: #fff; --ok: #1a8f4c; --warn: #c77700; --err: #c62828; --radius: 12px;
-  --shadow: 0 1px 2px rgba(16,40,60,.06), 0 4px 14px rgba(16,40,60,.06);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg);
+  --blue: #0e5a6b; --blue-2: #137387; --aqua: #7cc4d1; --ink: #0c1f2c; --muted: #566370; --line: #e2dbcd;
+  --bg: #f6f3ec; --card: #fff; --ok: #1d7a46; --warn: #9a5b00; --err: #b3261e; --radius: 6px; --red: #c8361f;
+  --shadow: 0 1px 0 rgba(12,31,44,.04), 0 0 0 1px #e2dbcd;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg);
 }
+h1, h2, .stat b, .brand { font-family: var(--display); font-weight: 600; letter-spacing: .005em; }
+h1 { font-size: 2.2rem; line-height: 1; } h2 { font-size: 1.55rem; line-height: 1.05; }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; -webkit-text-size-adjust: 100%; }
 a { color: var(--blue-2); }
@@ -14,8 +20,25 @@ code { background: #eef3f7; padding: 1px 5px; border-radius: 4px; }
 
 /* Top bar & navigation */
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 8px 14px; padding-top: max(8px, env(safe-area-inset-top));
-  background: linear-gradient(90deg, var(--blue), var(--blue-2)); color: #fff; box-shadow: var(--shadow); }
-.brand { color: #fff; text-decoration: none; font-weight: 700; font-size: 1.1rem; }
+  background: var(--ink); color: #fff; border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #c8361f 0 16px, #fff 16px 19px, #1f58b5 19px 35px, #fff 35px 38px) 4; }
+.brand { color: #fff; text-decoration: none; font-weight: 600; font-size: 1.45rem; text-transform: uppercase; letter-spacing: .03em; display: inline-flex; align-items: center; gap: 8px; }
+.brand b { color: var(--aqua); font-weight: 700; }
+.brand-mark { display: grid; gap: 3px; width: 22px; } .brand-mark i { display: block; height: 3.5px; border-radius: 2px; background: var(--aqua); } .brand-mark i:nth-child(2) { background: var(--red); width: 70%; }
+.site-link { color: rgba(255,255,255,.85); font-size: .9rem; text-decoration: none; margin-right: 8px; } .site-link:hover { color: #fff; }
+.sidenav .nav-group { font: 600 .78rem/1 "Schibsted Grotesk", sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 16px 12px 6px; }
+.sidenav a span:first-child:empty { display: none; }
+.kpi { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-bottom: 16px; }
+.btn.primary.red { background: var(--red); border-color: var(--red); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; } .thumbs figure { margin: 0; position: relative; width: 84px; } .thumbs img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.thumbs button { position: absolute; top: 2px; right: 2px; background: rgba(12,31,44,.8); color: #fff; border: 0; border-radius: 4px; width: 24px; height: 24px; cursor: pointer; }
+.att-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.att-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.att-seg button { border: 0; background: #fff; min-width: 48px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; }
+.att-seg button + button { border-left: 1px solid var(--line); }
+.att-seg button.on[data-s="P"] { background: var(--ok); color: #fff; } .att-seg button.on[data-s="A"] { background: var(--err); color: #fff; } .att-seg button.on[data-s="L"] { background: var(--warn); color: #fff; }
+.bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 8px; } .bar-chart div { flex: 1; background: var(--blue); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+.bar-chart div:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: .75rem; padding: 3px 6px; border-radius: 4px; white-space: nowrap; }
 .spacer { flex: 1; }
 .icon-btn { background: none; border: 0; font-size: 1.3rem; color: inherit; cursor: pointer; padding: 6px 8px; border-radius: 8px; min-width: 40px; min-height: 40px; }
 .icon-btn:hover { background: rgba(0,0,0,.06); }

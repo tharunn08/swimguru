@@ -4,7 +4,7 @@ import { racePicker, resultText } from './race-picker.js';
 
 export function render(view) {
   return racePicker(view, {
-    key: 'clerk_state', title: '📋 Clerk of course',
+    key: 'clerk_state', title: 'Clerk of course',
     intro: 'Check swimmers in for each heat. Scratch a swimmer withdrawn before the race, or mark DNS if they did not start.',
     body: (box, { ev, heat, reload }) => {
       const official = ev.status === 'official';

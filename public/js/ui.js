@@ -85,9 +85,17 @@ export const check = (name, label, checked, attrs = '') =>
 export const TYPE_LABEL = { inhouse: 'In-house', club: 'Club', state: 'State', invitation: 'Invitation' };
 export const STATUS_LABEL = { draft: 'Draft', entries_open: 'Entries open', entries_closed: 'Entries closed', running: 'Meet in progress', finished: 'Finished' };
 export const EV_STATUS = { scheduled: 'Scheduled', seeded: 'Seeded', in_progress: 'In progress', official: 'Official' };
-export const ROLE_LABEL = { admin: 'Meet Director', operator: 'Results Operator', referee: 'Meet Referee', clerk: 'Clerk of Course', timekeeper: 'Lane Timekeeper', judge: 'Stroke Judge', coach: 'Coach', club: 'Club Admin', swimmer: 'Swimmer', parent: 'Parent' };
+export const ROLE_LABEL = { admin: 'Super Admin', academy: 'Academy Admin', store: 'Store Manager', operator: 'Results Operator', referee: 'Meet Referee', clerk: 'Clerk of Course', timekeeper: 'Lane Timekeeper', judge: 'Stroke Judge', coach: 'Coach', club: 'Club Admin', swimmer: 'Swimmer', parent: 'Parent' };
 export const badge = (text, kind = '') => `<span class="badge ${kind}">${esc(text)}</span>`;
 export const empty = (msg) => `<div class="empty">${esc(msg)}</div>`;
+export const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+export const fmtDateTime = (d) => (d ? new Date(String(d).replace(' ', 'T') + (String(d).includes('Z') ? '' : 'Z')).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+export function tabs(base, items, current) {
+  return `<nav class="seg small tabsbar" aria-label="Sections">${items.map(([k, l]) => `<a href="#${base}${k ? '/' + k : ''}" class="${(current || '') === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+}
+export function loadScript(src) {
+  return new Promise((ok, fail) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('Could not load the payment window. Check your connection.')); document.head.append(s); });
+}
 export const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const today = () => new Date().toISOString().slice(0, 10);
 

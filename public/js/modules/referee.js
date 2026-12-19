@@ -5,7 +5,7 @@ import { racePicker, resultText } from './race-picker.js';
 
 export function render(view) {
   return racePicker(view, {
-    key: 'ref_state', title: '⚖️ Referee',
+    key: 'ref_state', title: 'Referee',
     body: async (box, { comp, ev, heat, reload, setBusy }) => {
       const [reports, log] = await Promise.all([api(`/competitions/${comp.id}/dq-reports`), api(`/competitions/${comp.id}/result-log?event_id=${ev.id}`)]);
       const pending = reports.filter((d) => d.status === 'pending');

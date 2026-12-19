@@ -1,8 +1,8 @@
-# Swim Meet Manager
+# Swim Guru
 
-A modular, mobile-friendly website for running swim meets: swimmer registration, coach progress tracking,
-competition setup, event entries with rules, heat allocation, timekeeping from the pool deck, live results,
-printable reports and certificates.
+Swimming academy, pool and competition platform: a public website for families (find academies and pools, compare programmes
+and fees, book free trials, enrol and pay online, follow meets, results and rankings, buy swim gear) and role-based portals for
+the Super Admin, academy staff and coaches, meet officials and the store manager.
 
 ## Run it
 
@@ -10,22 +10,51 @@ Requires **Node.js 22.13 or newer** (uses the built-in SQLite, so there is nothi
 
 ```bash
 npm install
-npm start            # http://localhost:3000
+npm start            # http://localhost:3000 (website) and http://localhost:3000/app (portals)
+npm test             # API and page tests
+npm run seed         # wipe the local database and reload the demo data
 ```
 
-The first start loads demo data. Every demo login uses the password `password`:
+The first local start loads demo data. Every demo login uses the password `password`:
 
 | Login | Role |
 |---|---|
-| admin@swimmeet.local | Management (everything) |
-| coach@swimmeet.local, coach2@swimmeet.local | Coaches (their team's swimmers) |
-| timer@swimmeet.local | Timekeeper (time entry only) |
-| parent@swimmeet.local | Parent of two swimmers |
-| swimmer@swimmeet.local | Swimmer |
+| admin@swimmeet.local | Super Admin (platform, academies, store, meets, users) |
+| academy@swimmeet.local | Academy Admin of Lanefour Aquatics |
+| coach3@swimmeet.local | Academy coach (attendance for their batches) |
+| store@swimmeet.local | Store Manager |
+| operator@, referee@, clerk@, judge@, timer@swimmeet.local | Meet officials |
+| coach@swimmeet.local, coach2@swimmeet.local | Club coaches |
+| parent@swimmeet.local, swimmer@swimmeet.local | Family logins |
 
-`npm run seed` wipes the database and reloads the demo data. `npm test` runs the API tests.
-Set `PORT` and `DB_FILE` environment variables to change the port or the database location (default `data/swimmeet.db`).
-Set `NODE_ENV=production` behind HTTPS so login cookies are marked secure. Change or delete the demo logins before going live.
+A live site (`ADMIN_EMAIL` and `ADMIN_PASSWORD` set) never gets demo logins. On its first start it loads the showcase
+content once (four demo academies, the store catalogue with stand-in photos, one finished and one upcoming meet) so the
+website is not empty; set `SEED_CONTENT=0` to start completely empty. Replace or delete the demo records in the portals.
+
+## Website (server-rendered, `server/site/`)
+
+| Page | Path |
+|---|---|
+| Home, About, Contact, For academies, Policies | `/`, `/about`, `/contact`, `/for-academies`, `/policies/{shipping,returns,privacy,terms}` |
+| Find academies and pools, academy details, programmes | `/academies`, `/academies/:slug`, `/programmes` |
+| Competitions, competition details and entry | `/competitions`, `/competitions/:id` (entries go through `/app#/entries`) |
+| Results (live while racing, printable), rankings | `/results`, `/results/:id`, `/rankings` |
+| Store, product, cart, checkout, confirmation, tracking | `/store`, `/store/:slug`, `/cart`, `/checkout`, `/order/:number`, `/track` |
+
+Self-hosted fonts (Barlow Condensed, Schibsted Grotesk), no build step, works without JavaScript except cart and checkout.
+`sitemap.xml` and `robots.txt` are generated. Stand-in photographs are Unsplash images credited in the footer; upload your
+own from the portals (academy cover, pool photos, product photos).
+
+## Portals (`/app`, single-page app in `public/`)
+
+| Portal | Screens |
+|---|---|
+| Super Admin | Platform overview, academies (approve, feature, create with admin login), enquiries, payments, audit log, settings, users & clubs |
+| Academy Admin | Overview, students & memberships (confirm, record payment, renew, CSV), attendance, batches, programmes, pools, coaches, fees, enquiries, public page |
+| Academy coach | Attendance on a phone: pick batch and date, tap P / L / A |
+| Store Manager | Overview, orders (pack, ship with tracking, deliver, cancel, packing slip), products (photos, sizes, stock), inventory, returns & refunds, sales report, categories |
+| Families | Classes & fees (pay online, attendance), online enrolment, my orders, event entries, certificates |
+| Meet officials | Unchanged: meet manager, lane timekeeper, referee, clerk, stroke judge, reports, certificates |
 
 ## Roles
 
@@ -101,12 +130,17 @@ Environment variables for a live site:
 
 | Variable | Example | Why |
 |---|---|---|
+| `SITE_URL` | `https://swimguru.in` | Canonical links, sitemap and links in emails |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | `rzp_live_...` | Online payments (store orders and membership fees). Without them the site offers cash on delivery / pay at the academy |
+| `RAZORPAY_WEBHOOK_SECRET` | any long random string | Razorpay → Webhooks → `https://swimguru.in/api/payments/webhook`, events `payment.captured`, `payment.failed` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | `smtp.hostinger.com` / `465` / mailbox / password / `Swim Guru <no-reply@swimguru.in>` | Order, enquiry and membership emails. Without them emails are written to the log |
+| `UPLOAD_DIR` | `/home/<user>/swimguru-data/uploads` | Uploaded photos. Defaults to an `uploads` folder next to `DB_FILE` |
 | `NODE_ENV` | `production` | Marks login cookies secure (HTTPS only) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | your email / a strong password | Your Meet Director login. Created on start if missing (a new, empty database gets no demo data) |
 | `RESET_ADMIN_PASSWORD` | `1` | Set for one restart to reset a forgotten director password to ADMIN_PASSWORD, then remove it |
 | `DB_FILE` | `/home/<user>/swimguru-data/swimmeet.db` | Keeps the database outside the deployed folder so redeploys don't wipe it |
 
-Entry file: `server/index.js`. Node.js 22.13+ or 24. Back up the `DB_FILE` regularly.
+Entry file: `server/index.js`. Node.js 22.13+ or 24. Back up the `DB_FILE` folder (database and uploads) regularly.
 
 ## Deploy on Hostinger (from GitHub)
 

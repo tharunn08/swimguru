@@ -15,35 +15,50 @@ import * as referee from './modules/referee.js';
 import * as clerk from './modules/clerk.js';
 import * as judge from './modules/judge.js';
 import * as club from './modules/club.js';
+import * as platform from './modules/platform.js';
+import * as academy from './modules/academy.js';
+import * as storeAdmin from './modules/store-admin.js';
+import * as family from './modules/family.js';
 
-export const state = { user: null, club: null };
+export const state = { user: null, club: null, org: null };
 
-const ALL = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'club', 'swimmer', 'parent'];
+const ALL = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'club', 'swimmer', 'parent', 'academy', 'store'];
 const TEAM = ['coach', 'club'];
-// path pattern, module, roles allowed (null = public), nav label
+const FAMILY = ['swimmer', 'parent'];
+// path pattern, module, roles allowed (null = public), nav label, nav group
 const routes = [
-  ['/', dashboard, null, 'Home', '🏠'],
-  ['/live', live, null, 'Live results', '📡'],
+  ['/', dashboard, null, 'Home', ''],
+  ['/platform', platform, ['admin'], 'Platform overview', 'Platform'],
+  ['/platform/:tab', platform, ['admin']],
+  ['/users', users, ['admin'], 'Users & clubs', 'Platform'],
+  ['/academy', academy, ['admin', 'academy'], 'Academies', 'Academy'],
+  ['/academy/:tab', academy, ['admin', 'academy']],
+  ['/attendance', academy, ['coach'], 'Attendance', 'Academy'],
+  ['/store-admin', storeAdmin, ['admin', 'store'], 'Store', 'Store'],
+  ['/store-admin/:tab', storeAdmin, ['admin', 'store']],
+  ['/memberships', family, FAMILY, 'Classes & fees', 'Swimmers'],
+  ['/enrol', family, ALL],
+  ['/live', live, null, 'Live results', 'Competitions'],
   ['/live/:id', live, null],
   ['/login', auth, null],
   ['/register', auth, null],
   ['/register-club', auth, null],
-  ['/club', club, TEAM, 'My club', '🏢'],
-  ['/competitions', config, ['admin'], 'Competition setup', '⚙️'],
+  ['/club', club, TEAM, 'My club', 'Swimmers'],
+  ['/competitions', config, ['admin'], 'Competition setup', 'Competitions'],
   ['/competitions/:id', config, ['admin']],
-  ['/meet', meet, ['admin', 'operator'], 'Meet manager', '🏁'],
+  ['/meet', meet, ['admin', 'operator'], 'Meet manager', 'Competitions'],
   ['/meet/:id', meet, ['admin', 'operator']],
-  ['/timer', timer, ['timekeeper'], 'My lane', '⏱️'],
-  ['/referee', referee, ['admin', 'referee'], 'Referee', '⚖️'],
-  ['/clerk', clerk, ['admin', 'operator', 'clerk'], 'Clerk of course', '📋'],
-  ['/judge', judge, ['judge', 'referee'], 'Stroke judge', '👁️'],
-  ['/swimmers', swimmers, ['admin', 'operator', ...TEAM, 'parent', 'swimmer'], 'Swimmers', '🏊'],
-  ['/swimmers/:id', swimmers, ['admin', 'operator', ...TEAM, 'parent', 'swimmer']],
-  ['/entries', entries, ['admin', 'operator', ...TEAM, 'parent', 'swimmer'], 'Event entries', '📝'],
-  ['/reports', reports, null, 'Reports', '🖨️'],
-  ['/certificates', certs, ['admin', 'operator', ...TEAM, 'swimmer', 'parent'], 'Certificates', '🏅'],
-  ['/users', users, ['admin'], 'Users & teams', '👥'],
-  ['/account', auth, ALL],
+  ['/timer', timer, ['timekeeper'], 'My lane', 'Competitions'],
+  ['/referee', referee, ['admin', 'referee'], 'Referee', 'Competitions'],
+  ['/clerk', clerk, ['admin', 'operator', 'clerk'], 'Clerk of course', 'Competitions'],
+  ['/judge', judge, ['judge', 'referee'], 'Stroke judge', 'Competitions'],
+  ['/entries', entries, ['admin', 'operator', ...TEAM, ...FAMILY], 'Event entries', 'Competitions'],
+  ['/reports', reports, null, 'Reports & heat sheets', 'Competitions'],
+  ['/certificates', certs, ['admin', 'operator', ...TEAM, ...FAMILY], 'Certificates', 'Competitions'],
+  ['/swimmers', swimmers, ['admin', 'operator', ...TEAM, ...FAMILY], 'Swimmers', 'Swimmers'],
+  ['/swimmers/:id', swimmers, ['admin', 'operator', ...TEAM, ...FAMILY]],
+  ['/orders', family, ALL, 'My orders', 'Account'],
+  ['/account', auth, ALL, 'My account', 'Account'],
 ];
 
 function match(path) {
@@ -60,17 +75,29 @@ function match(path) {
 function renderChrome() {
   const u = state.user;
   $('#userBox').innerHTML = u
-    ? `<a href="#/account" class="user-chip" title="My account"><span class="avatar">${esc(u.name[0] || '?')}</span><span class="who"><b>${esc(u.name)}</b><small>${esc(ROLE_LABEL[u.role])}${state.club && ['club', 'coach'].includes(u.role) ? ' · ' + esc(state.club.name) : ''}</small></span></a>`
+    ? `<a href="#/account" class="user-chip" title="My account"><span class="avatar">${esc(u.name[0] || '?')}</span><span class="who"><b>${esc(u.name)}</b><small>${esc(ROLE_LABEL[u.role])}${state.club && ['club', 'coach'].includes(u.role) ? ' · ' + esc(state.club.name) : ''}${state.org && ['academy', 'coach'].includes(u.role) ? ' · ' + esc(state.org.name) : ''}</small></span></a>`
     : `<a class="btn small" href="#/login">Log in</a>`;
-  const cur = location.hash.slice(1) || '/';
+  const cur = (location.hash.slice(1) || '/').split('?')[0];
+  let group = null;
+  const ORDER = ['', 'Platform', 'Academy', 'Store', 'Swimmers', 'Competitions', 'Account'];
   $('#sidenav').innerHTML = routes
     .filter(([, , roles, label]) => label && (!roles || (u && roles.includes(u.role))))
-    .map(([p, , , label, icon]) => `<a href="#${p}" class="${cur === p || (p !== '/' && cur.startsWith(p + '/')) ? 'active' : ''}"><span>${icon}</span>${esc(label)}</a>`)
-    .join('') + (u ? `<button class="navlink" id="logoutBtn"><span>🚪</span>Log out</button>`
-    : `<a href="#/login"><span>🔑</span>Log in</a><a href="#/register"><span>✍️</span>Register a swimmer</a><a href="#/register-club"><span>🏢</span>Register a club</a>`);
+    .filter(([p]) => p !== '/club' || !(u?.role === 'coach' && !u.team_id))
+    .sort((a, b) => ORDER.indexOf(a[4]) - ORDER.indexOf(b[4]))
+    // Academy coaches mark attendance; club coaches do not have an academy.
+    .filter(([p]) => p !== '/attendance' || (u && u.org_id))
+    .filter(([p]) => p !== '/' || !u || !['admin', 'academy', 'store', 'parent', 'swimmer'].includes(u.role))
+    .map(([p, , , label, g]) => {
+      const head = g && g !== group ? `<div class="nav-group">${esc(g)}</div>` : '';
+      group = g || group;
+      const text = p === '/academy' && u?.role === 'academy' ? 'My academy' : label;
+      return `${head}<a href="#${p}" class="${cur === p || (p !== '/' && cur.startsWith(p + '/')) ? 'active' : ''}">${esc(text)}</a>`;
+    })
+    .join('') + (u ? `<button class="navlink" id="logoutBtn">Log out</button>`
+    : `<div class="nav-group">Account</div><a href="#/login">Log in</a><a href="#/register">Register a swimmer</a><a href="#/register-club">Register a club</a>`);
   $('#logoutBtn')?.addEventListener('click', async () => {
     await api('/auth/logout', { method: 'POST' });
-    state.user = null; state.club = null; location.hash = '#/'; toast('Logged out');
+    state.user = null; state.club = null; state.org = null; location.href = '/'; 
   });
 }
 
@@ -92,7 +119,7 @@ export async function route() {
   window.scrollTo(0, 0);
 }
 
-export async function refreshUser() { const me = await api('/auth/me'); state.user = me.user; state.club = me.club; }
+export async function refreshUser() { const me = await api('/auth/me'); state.user = me.user; state.club = me.club; state.org = me.org; }
 
 $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));

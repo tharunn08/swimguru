@@ -19,7 +19,7 @@ export async function render(view, { query }) {
         <label class="field"><span>Competition</span><select id="rc">${comps.map((x) => `<option value="${x.id}" ${x.id === cid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <label class="field"><span>Report</span><select id="rt">${TYPES.map(([k, l]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${type !== 'teams' ? `<label class="field"><span>Event</span><select id="re"><option value="">All events</option>${data.events.map((e) => `<option value="${e.id}" ${String(e.id) === evSel ? 'selected' : ''}>#${e.number} ${esc(e.name)}</option>`).join('')}</select></label>` : ''}
-        <button class="btn primary" id="print">🖨️ Print / Save as PDF</button>
+        <button class="btn primary" id="print">Print / Save as PDF</button>
       </div></div>
     <div class="report" id="report">
       <header class="report-head"><h1>${esc(c.name)}</h1>

@@ -18,10 +18,10 @@ test('health endpoint responds', async () => {
   const res = await fetch(`${base}/api/health`);
   assert.strictEqual(res.status, 200);
   const body = await res.json();
-  assert.strictEqual(body.app, 'swim-meet-manager');
+  assert.strictEqual(body.app, 'swimguru');
 });
 
-test('serves the single-page app', async () => {
+test('serves the website home page', async () => {
   const res = await fetch(`${base}/`);
   assert.strictEqual(res.status, 200);
   assert.match(await res.text(), /<html/i);

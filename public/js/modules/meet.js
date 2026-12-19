@@ -22,13 +22,13 @@ async function manage(view, id, eventId) {
     <a href="#/meet" class="back">← Meet manager</a>
     <div class="row between wrap"><h1>${esc(comp.name)}</h1>
       <div class="row gap wrap">${select('status', Object.entries(STATUS_LABEL), comp.status, 'id="cstatus" aria-label="Competition status"')}
-        <a class="btn small ghost" href="#/live/${id}" target="_blank">📡 Live page</a><a class="btn small ghost" href="#/reports?c=${id}">🖨️ Reports</a></div></div>
+        <a class="btn small ghost" href="#/live/${id}" target="_blank">Live page</a><a class="btn small ghost" href="#/reports?c=${id}">Reports</a></div></div>
     <div class="card toolbar row gap wrap">
       <button class="btn primary" id="seedAll">⚡ Auto-allocate heats (unseeded events)</button>
       <button class="btn" id="reseedAll">Re-allocate all events</button>
       <button class="btn" id="upload">⬆ Upload heat list (Excel)</button>
       <a class="btn ghost" href="/api/import/heats/${id}/template.xlsx" download>⬇ Download heat list</a>
-      <button class="btn" id="lanesBtn">⏱️ Timekeeper lanes</button>
+      <button class="btn" id="lanesBtn">Timekeeper lanes</button>
     </div>
     <div class="meet-grid">
       <nav class="card event-nav" aria-label="Events">${sheet.length ? sheet.map((e) => `<a href="#/meet/${id}?e=${e.id}" class="${ev && e.id === ev.id ? 'active' : ''}">
@@ -76,7 +76,7 @@ async function manage(view, id, eventId) {
 
 export function standings(teams) {
   if (!teams.length) return empty('No points yet.');
-  return `<table class="table small standings"><thead><tr><th>#</th><th>Team</th><th title="Gold / silver / bronze">🥇🥈🥉</th><th class="right">Pts</th></tr></thead><tbody>
+  return `<table class="table small standings"><thead><tr><th>#</th><th>Team</th><th title="Gold / silver / bronze"></th><th class="right">Pts</th></tr></thead><tbody>
     ${teams.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.name)}</td><td class="nowrap">${t.gold}/${t.silver}/${t.bronze}</td><td class="right"><b>${t.points}</b></td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -93,7 +93,7 @@ function eventPanel(comp, ev) {
     <div class="row between wrap"><h2>#${ev.number} ${esc(ev.name)}</h2>${badge(EV_STATUS[ev.status], ev.status)}</div>
     <div class="row gap wrap"><button class="btn small" data-seed>⚡ Auto-allocate this event</button>
       ${ev.status !== 'official' ? '<button class="btn small primary" data-official>✔ Mark results official</button>' : '<button class="btn small ghost" data-unofficial>Re-open results</button>'}</div>
-    <div class="row gap wrap"><button class="btn small ghost" data-log>📜 Change log</button>${ev.pending_dq ? `<a class="btn small" href="#/referee">⚖️ ${ev.pending_dq} DQ waiting for the referee</a>` : ''}</div>
+    <div class="row gap wrap"><button class="btn small ghost" data-log>Change log</button>${ev.pending_dq ? `<a class="btn small" href="#/referee">${ev.pending_dq} DQ waiting for the referee</a>` : ''}</div>
     <p class="muted small">Times saved by timekeepers appear here. Change any time or status and press ✓ to save it; places and team points are recalculated straight away.</p>
     ${ev.heats.map((ht) => `<h3>Heat ${ht.heat} of ${ev.heats.length}</h3>
       <div class="table-wrap"><table class="table heat"><thead><tr><th>Lane</th><th>Swimmer</th><th>Team</th><th>Seed</th><th>Result</th><th>Place</th><th></th></tr></thead><tbody>

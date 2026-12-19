@@ -62,7 +62,7 @@ async function detail(view, id, tab) {
     <div class="row between wrap"><h1>${esc(c.name)}</h1><div class="row gap">${badge(TYPE_LABEL[c.type])}${badge(STATUS_LABEL[c.status], c.status)}</div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<a role="tab" href="#/competitions/${id}?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div>
     <div id="tab"></div>
-    <div class="row gap wrap danger-zone"><a class="btn" href="#/meet/${id}">🏁 Open in meet manager</a><button class="btn danger ghost" id="del">Delete competition</button></div></div>`;
+    <div class="row gap wrap danger-zone"><a class="btn" href="#/meet/${id}">Open in meet manager</a><button class="btn danger ghost" id="del">Delete competition</button></div></div>`;
   $('#del', view).addEventListener('click', async () => {
     if (!(await confirmBox(`Delete "${c.name}" with all its events, entries and results?`))) return;
     await api(`/competitions/${id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#/competitions';

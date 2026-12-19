@@ -9,14 +9,17 @@ const compCard = (c, extra = '') => `<div class="card comp-card">
   <div class="row gap"><a class="btn small" href="#/live/${c.id}">Live results</a><a class="btn small ghost" href="#/reports?c=${c.id}">Reports</a>${extra}</div></div>`;
 
 const OFFICIAL = {
-  timekeeper: ['⏱️', 'Lane timekeeper', '#/timer', 'Your lane is set by the meet director. Pick the event and heat, START on the signal, STOP at the touch, then save.'],
-  referee: ['⚖️', 'Meet referee', '#/referee', 'Approve or reject DQs from the stroke judges, override times with a reason, and sign off results.'],
-  clerk: ['📋', 'Clerk of course', '#/clerk', 'Check swimmers in for each heat. Scratch withdrawn swimmers or mark DNS.'],
-  judge: ['👁️', 'Stroke judge', '#/judge', 'Report infractions by lane. The referee approves or rejects each one.'],
+  timekeeper: ['', 'Lane timekeeper', '#/timer', 'Your lane is set by the meet director. Pick the event and heat, START on the signal, STOP at the touch, then save.'],
+  referee: ['', 'Meet referee', '#/referee', 'Approve or reject DQs from the stroke judges, override times with a reason, and sign off results.'],
+  clerk: ['', 'Clerk of course', '#/clerk', 'Check swimmers in for each heat. Scratch withdrawn swimmers or mark DNS.'],
+  judge: ['', 'Stroke judge', '#/judge', 'Report infractions by lane. The referee approves or rejects each one.'],
 };
 
 export async function render(view) {
   const u = state.user;
+  if (!u) { location.hash = '#/login'; return; }
+  const redirect = { admin: '#/platform', academy: '#/academy', store: '#/store-admin', parent: '#/memberships', swimmer: '#/memberships' }[u.role];
+  if (redirect) { location.hash = redirect; return; }
   const comps = await api('/competitions');
   if (!u) {
     view.innerHTML = `<div class="page">
@@ -34,20 +37,20 @@ export async function render(view) {
       <a class="stat ${pending.length ? 'warn' : ''}" href="#/swimmers?status=pending"><b>${pending.length}</b><span>Awaiting approval</span></a>
       <a class="stat" href="${u.role === 'admin' ? '#/competitions' : u.role === 'operator' ? '#/meet' : '#/entries'}"><b>${comps.length}</b><span>Competitions</span></a>
       <a class="stat" href="#/entries"><b>${comps.filter((c) => c.status === 'entries_open').length}</b><span>Open for entries</span></a></div>`;
-    if (u.role === 'operator') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/meet">🏁 Meet manager</a><a class="btn" href="#/entries">📝 Entries</a><a class="btn" href="#/clerk">📋 Clerk of course</a><a class="btn" href="#/reports">🖨️ Reports</a></div>`;
+    if (u.role === 'operator') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/meet">Meet manager</a><a class="btn" href="#/entries">Entries</a><a class="btn" href="#/clerk">Clerk of course</a><a class="btn" href="#/reports">Reports</a></div>`;
     if (u.role === 'club' || u.role === 'coach') {
       const c = state.club;
       if (c && c.status !== 'active') top = `<div class="notice">${esc(c.name)} is waiting for approval by the Meet Director. <a href="#/club">My club</a></div>` + top;
-      top += `<div class="row gap wrap quick"><a class="btn primary" href="#/club">🏢 My club</a><a class="btn" href="#/swimmers">🏊 Swimmers</a><a class="btn" href="#/entries">📝 Enter events</a></div>`;
+      top += `<div class="row gap wrap quick"><a class="btn primary" href="#/club">My club</a><a class="btn" href="#/swimmers">Swimmers</a><a class="btn" href="#/entries">Enter events</a></div>`;
     }
     if (u.role === 'admin') {
       const pendingClubs = (await api('/teams')).filter((t) => t.status === 'pending');
       if (pendingClubs.length) top = `<div class="notice">${pendingClubs.length} club registration${pendingClubs.length === 1 ? '' : 's'} waiting for approval: ${pendingClubs.map((t) => esc(t.name)).join(', ')}. <a href="#/users">Review in Users & teams</a></div>` + top;
     }
-    if (u.role === 'admin') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/users?new=1">👤 Create a login (referee, timekeeper, coach…)</a><a class="btn primary" href="#/competitions">⚙️ Set up a competition</a><a class="btn" href="#/meet">🏁 Meet manager</a><a class="btn" href="#/users">👥 Users & teams</a><a class="btn" href="#/certificates">🏅 Certificates</a></div>`;
+    if (u.role === 'admin') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/users?new=1">Create a login (referee, timekeeper, coach…)</a><a class="btn primary" href="#/competitions">Set up a competition</a><a class="btn" href="#/meet">Meet manager</a><a class="btn" href="#/users">Users & teams</a><a class="btn" href="#/certificates">Certificates</a></div>`;
   } else if (OFFICIAL[u.role]) {
     const [icon, label, href, text] = OFFICIAL[u.role];
-    top = `<div class="card center"><h2>${label}</h2><p>${text}</p><a class="btn primary big" href="${href}">${icon} Open</a></div>`;
+    top = `<div class="card center"><h2>${label}</h2><p>${text}</p><a class="btn primary big" href="${href}">Open</a></div>`;
   } else {
     const mine = await api('/swimmers');
     top = `<h2>${u.role === 'parent' ? 'My swimmers' : 'My profile'}</h2>${mine.length ? `<div class="cards">${mine.map((s) => `

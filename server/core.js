@@ -45,10 +45,10 @@ function readCookie(req) {
 function sessionMiddleware(req, _res, next) {
   const t = readCookie(req);
   if (t) {
-    const row = get(`SELECT u.id, u.name, u.email, u.role, u.team_id, s.expires_at
+    const row = get(`SELECT u.id, u.name, u.email, u.role, u.team_id, u.org_id, s.expires_at
                      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, t);
     if (row && row.expires_at > Date.now()) {
-      req.user = { id: row.id, name: row.name, email: row.email, role: row.role, team_id: row.team_id };
+      req.user = { id: row.id, name: row.name, email: row.email, role: row.role, team_id: row.team_id, org_id: row.org_id };
     } else if (row) run('DELETE FROM sessions WHERE token = ?', t);
   }
   next();
@@ -147,7 +147,40 @@ function broadcast(competitionId, type, data = {}) {
   }
 }
 
+// --- Platform helpers ---
+// Amounts are stored in whole rupees (integers). Shown as ₹1,499.
+const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'item';
+function uniqueSlug(table, base, exceptId = null) {
+  let slug = slugify(base), n = 1;
+  while (get(`SELECT id FROM ${table} WHERE slug = ? AND id IS NOT ?`, slug, exceptId)) slug = `${slugify(base)}-${++n}`;
+  return slug;
+}
+// Every change made in a management portal is written to the audit log (Super Admin -> Audit log).
+function audit(req, action, entity = null, entityId = null, detail = null) {
+  try {
+    run('INSERT INTO audit_log (user_id, action, entity, entity_id, detail, ip) VALUES (?,?,?,?,?,?)',
+      req?.user?.id ?? null, action, entity, entityId, detail == null ? null : (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 2000), req?.ip ?? null);
+  } catch (e) { console.error('audit', e.message); }
+}
+const SETTING_DEFAULTS = {
+  site_name: 'Swim Guru', support_email: 'support@swimguru.in', support_phone: '', city_list: 'Bengaluru,Mysuru,Chennai,Hyderabad',
+  shipping_fee: '79', free_shipping_over: '1499', cod_enabled: '1', store_open: '1',
+};
+function setting(key) {
+  const r = get('SELECT value FROM settings WHERE key = ?', key);
+  return r ? r.value : (SETTING_DEFAULTS[key] ?? null);
+}
+function allSettings() {
+  const out = { ...SETTING_DEFAULTS };
+  for (const r of require('./db').all('SELECT key, value FROM settings')) out[r.key] = r.value;
+  return out;
+}
+const clean = (v) => String(v ?? '').trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+const env = (k, d = '') => clean(process.env[k]) || d;
+
 module.exports = {
+  inr, slugify, uniqueSlug, audit, setting, allSettings, SETTING_DEFAULTS, env,
   hashPassword, verifyPassword, createSession, destroySession, sessionMiddleware,
   requireAuth, requireRole, HttpError, bad, notFound, forbidden, h,
   parseTime, formatTime, ageOn, nz, ROLES, sseHandler, broadcast, isTeamRole, requireActiveClub,

@@ -8,7 +8,7 @@ export async function render(view) {
   codes ||= await api('/dq-codes');
   const isRef = state.user.role === 'referee';
   return racePicker(view, {
-    key: 'judge_state', title: '👁️ Stroke judge',
+    key: 'judge_state', title: 'Stroke judge',
     intro: isRef ? 'As referee, a DQ you report here takes effect straight away.' : 'Tap a lane to report an infraction. The referee approves or rejects it before it affects results.',
     body: async (box, { comp, ev, heat, reload, setBusy }) => {
       const mine = (await api(`/competitions/${comp.id}/dq-reports`)).filter((d) => d.event_id === ev.id);
