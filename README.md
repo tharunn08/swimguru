@@ -6,7 +6,7 @@ printable reports and certificates.
 
 ## Run it
 
-Requires **Node.js 22.5 or newer** (uses the built-in SQLite, so there is nothing to compile).
+Requires **Node.js 22.13 or newer** (uses the built-in SQLite, so there is nothing to compile).
 
 ```bash
 npm install
@@ -97,3 +97,39 @@ Environment variables for a live site:
 | `DB_FILE` | `/home/<user>/swimguru-data/swimmeet.db` | Keeps the database outside the deployed folder so redeploys don't wipe it |
 
 Entry file: `server/index.js`. Node.js 22.13+ or 24. Back up the `DB_FILE` regularly.
+
+## Deploy on Hostinger (from GitHub)
+
+Works on Hostinger **Node.js Web App** hosting (Business / Cloud plans) or a VPS.
+
+1. hPanel → **Websites → Add website → Node.js Apps → Import Git repository** → pick `tharunn08/swimguru`, branch `main`.
+2. Build settings:
+
+   | Setting | Value |
+   |---|---|
+   | Framework | Express / Other |
+   | Node.js version | **22.x** (22.13+) or **24.x** |
+   | Root directory | `/` |
+   | Install command | `npm ci` (or `npm install`) |
+   | Build command | *(leave empty: no build step)* |
+   | Entry file | `server/index.js` |
+
+3. **Environment variables** (see `.env.example`): `NODE_ENV=production`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and
+   `DB_FILE` pointing **outside** the app folder, e.g. `/home/<user>/swimguru-data/swimmeet.db`. Hostinger sets `PORT`.
+4. Deploy. Open `https://<your-domain>/api/health` and check `director_login_exists: true` and `demo_logins: false`.
+5. Every push to `main` redeploys (enable auto-deploy in hPanel). The database is kept because it lives outside the deployed folder.
+
+Notes:
+- No native modules: SQLite is Node's built-in `node:sqlite`, so nothing to compile on the server.
+- `data/`, `*.db`, `.env` and `node_modules/` are git-ignored. Never commit the live database or secrets.
+- HTTPS: enable the free SSL in hPanel. The app trusts the proxy, so secure cookies work.
+- GitHub Actions (`.github/workflows/ci.yml`) runs `npm test` on Node 22 and 24 for every push and pull request.
+
+### Local development
+
+```bash
+cp .env.example .env   # optional; or just run with defaults
+npm install
+npm start              # http://localhost:3000 with demo data
+npm test
+```

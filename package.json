@@ -1,5 +1,5 @@
 {
-  "name": "swim-meet-manager",
+  "name": "swimguru",
   "version": "1.4.0",
   "description": "Modular, mobile-friendly swim meet management website",
   "main": "server/index.js",
@@ -16,6 +16,11 @@
     "express": "^4.22.3"
   },
   "engines": {
-    "node": ">=22.5"
-  }
+    "node": ">=22.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tharunn08/swimguru.git"
+  },
+  "private": true
 }

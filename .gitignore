@@ -1,0 +1,21 @@
+# Dependencies (Hostinger runs npm install on deploy)
+node_modules/
+
+# SQLite database: never commit live data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor / logs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*

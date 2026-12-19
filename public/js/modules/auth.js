@@ -1,0 +1,112 @@
+// Login, self-registration (swimmer or parent) and account settings.
+import { api, esc, $, toast, formData, field, input, select, ROLE_LABEL } from '../ui.js';
+import { state, refreshUser } from '../app.js';
+
+export async function render(view, { pattern }) {
+  if (pattern === '/register') return register(view);
+  if (pattern === '/account') return account(view);
+  return login(view, (await api('/auth/me')).demo);
+}
+
+function goAfterLogin() {
+  const next = sessionStorage.getItem('after_login');
+  sessionStorage.removeItem('after_login');
+  const home = { timekeeper: '#/timer', referee: '#/referee', clerk: '#/clerk', judge: '#/judge', coach: '#/swimmers' }[state.user.role] || '#/';
+  location.hash = next && next !== '#/login' ? next : home;
+}
+
+function login(view, demo) {
+  view.innerHTML = `<div class="page narrow">
+    <div class="card auth-card">
+      <h1>Log in</h1>
+      <p class="muted">One login page for meet officials, coaches, swimmers and parents. You'll see the screens for your role. Spectators don't need to log in to see heat sheets and live results.</p>
+      <form id="f">
+        ${field('Email', input('email', '', 'type="email" required autocomplete="username"'))}
+        ${field('Password', input('password', '', 'type="password" required autocomplete="current-password"'))}
+        <button class="btn primary block">Log in</button>
+      </form>
+      <p class="center">New swimmer? <a href="#/register">Register here</a></p>
+      ${demo ? `<details class="demo"><summary>Demo accounts</summary>
+        <p class="muted">All use the password <code>password</code>. Tap one to fill it in.</p>
+        <div class="chips">${['admin', 'operator', 'referee', 'clerk', 'timer', 'judge', 'coach', 'parent', 'swimmer'].map((r) =>
+          `<button type="button" class="chip" data-email="${r}@swimmeet.local">${r}@swimmeet.local</button>`).join('')}</div>
+      </details>` : ''}
+    </div></div>`;
+  view.querySelectorAll('[data-email]').forEach((b) => b.addEventListener('click', () => {
+    $('[name=email]', view).value = b.dataset.email; $('[name=password]', view).value = 'password';
+  }));
+  $('#f', view).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const { user } = await api('/auth/login', { method: 'POST', body: formData(e.target) });
+      state.user = user; toast(`Welcome, ${user.name}`); goAfterLogin();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+async function register(view) {
+  const teams = await api('/teams');
+  view.innerHTML = `<div class="page narrow"><div class="card">
+    <h1>Swimmer registration</h1>
+    <p class="muted">Create a login and register the swimmer. A coach or the meet director approves new swimmers before they can enter events.</p>
+    <div class="notice">Officials and coaches don't register here. The Meet Director creates those logins under <b>Users & teams → Create login</b> and chooses the role.</div>
+    <form id="f">
+      <fieldset><legend>Who is registering?</legend>
+        <div class="seg">
+          <label><input type="radio" name="role" value="swimmer" checked> I am the swimmer</label>
+          <label><input type="radio" name="role" value="parent"> I am a parent / guardian</label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Login details</legend>
+        ${field('Your full name', input('name', '', 'required autocomplete="name"'))}
+        ${field('Email', input('email', '', 'type="email" required autocomplete="email"'))}
+        ${field('Password', input('password', '', 'type="password" minlength="6" required autocomplete="new-password"'), 'At least 6 characters')}
+      </fieldset>
+      <fieldset><legend>Swimmer details</legend>
+        <div class="grid2">
+          ${field('First name', input('first_name', '', 'required'))}
+          ${field('Last name', input('last_name', '', 'required'))}
+          ${field('Date of birth', input('dob', '', 'type="date" required'))}
+          ${field('Gender', select('gender', [['', 'Choose…'], ['F', 'Female'], ['M', 'Male']], '', 'required'))}
+          ${field('Club / team', select('team_id', [['', 'No club / unattached'], ...teams.map((t) => [t.id, t.name])], ''))}
+          ${field('Phone', input('phone', '', 'type="tel" autocomplete="tel"'))}
+        </div>
+        ${field('Medical notes (optional)', '<textarea name="medical_notes" rows="2"></textarea>')}
+      </fieldset>
+      <button class="btn primary block">Register</button>
+    </form>
+    <p class="center">Already registered? <a href="#/login">Log in</a></p>
+  </div></div>`;
+  $('#f', view).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    try {
+      const { user } = await api('/auth/register', { method: 'POST', body: {
+        role: d.role, name: d.name, email: d.email, password: d.password,
+        swimmer: { first_name: d.first_name, last_name: d.last_name, dob: d.dob, gender: d.gender, team_id: d.team_id, phone: d.phone, medical_notes: d.medical_notes },
+      } });
+      state.user = user;
+      toast('Registration received. A coach will approve it shortly.');
+      location.hash = '#/swimmers';
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+async function account(view) {
+  await refreshUser();
+  const u = state.user;
+  view.innerHTML = `<div class="page narrow">
+    <h1>My account</h1>
+    <div class="card"><p><b>${esc(u.name)}</b><br>${esc(u.email)}<br><span class="muted">${esc(ROLE_LABEL[u.role])} login</span></p></div>
+    <div class="card"><h2>Change password</h2>
+      <form id="f">
+        ${field('Current password', input('current', '', 'type="password" required autocomplete="current-password"'))}
+        ${field('New password', input('next', '', 'type="password" minlength="6" required autocomplete="new-password"'))}
+        <button class="btn primary">Update password</button>
+      </form></div></div>`;
+  $('#f', view).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/auth/password', { method: 'POST', body: formData(e.target) }); toast('Password updated'); e.target.reset(); }
+    catch (err) { toast(err.message, 'err'); }
+  });
+}
