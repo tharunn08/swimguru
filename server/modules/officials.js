@@ -146,10 +146,10 @@ r.put('/dq-reports/:id', requireRole('referee', 'admin'), h((req, res) => {
 }));
 
 // ---------- Relay orders (coach / team admin) ----------
-r.put('/entries/:id/relay-order', requireRole('admin', 'operator', 'coach'), h((req, res) => {
+r.put('/entries/:id/relay-order', requireRole('admin', 'operator', 'coach', 'club'), h((req, res) => {
   const en = entryWithEvent(req.params.id);
   if (!en.is_relay) throw bad('This is not a relay entry.');
-  if (req.user.role === 'coach' && en.team_id !== req.user.team_id) throw forbidden('You can only set relay orders for your own team.');
+  if ((req.user.role === 'coach' || req.user.role === 'club') && en.team_id !== req.user.team_id) throw forbidden('You can only set relay orders for your own team.');
   if (en.result_status) throw bad('This relay has already swum.');
   const ids = (req.body?.swimmers || []).map(Number);
   if (ids.length !== 4 || ids.some((x) => !x) || new Set(ids).size !== 4) throw bad('Choose four different swimmers, one per leg.');

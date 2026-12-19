@@ -1,9 +1,11 @@
-// Swimmers module: list, approval, add/edit, Excel upload, and progress (coach updates, swimmer/parent view).
+// Swimmers module: list, approval, add/edit, Excel upload, and progress (coach/club updates, swimmer/parent view).
 import { api, esc, $, $$, toast, modal, confirmBox, field, input, select, badge, empty, fmtDate, today, importDialog } from '../ui.js';
 import { state } from '../app.js';
+import { swimmerUpload } from './club.js';
 
 const STROKES = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Individual Medley'];
-const isStaff = () => ['admin', 'coach'].includes(state.user.role);
+const isStaff = () => ['admin', 'coach', 'club'].includes(state.user.role);
+const clubPending = () => state.user.role === 'club' && state.club?.status !== 'active';
 
 export async function render(view, params) {
   if (params.id) return detail(view, params.id);
@@ -18,7 +20,7 @@ async function swimmerForm(s = {}) {
     ${field('Date of birth', input('dob', s.dob, 'type="date" required'))}
     ${field('Gender', select('gender', [['F', 'Female'], ['M', 'Male']], s.gender || 'F'))}
     ${state.user.role === 'admin' || (state.user.role === 'parent' && !s.id) ? field('Team / club', select('team_id', [['', 'Unattached'], ...teams.map((t) => [t.id, t.name])], s.team_id ?? state.user.team_id ?? '')) : ''}
-    ${isStaff() ? field('Coach', select('coach_id', [['', 'None'], ...coaches.map((c) => [c.id, c.name])], s.coach_id ?? (state.user.role === 'coach' ? state.user.id : ''))) : ''}
+    ${isStaff() && (state.user.role !== 'club' || coaches.length) ? field('Coach', select('coach_id', [['', 'None'], ...coaches.map((c) => [c.id, c.name])], s.coach_id ?? (state.user.role === 'coach' ? state.user.id : ''))) : ''}
     ${field('Phone', input('phone', s.phone, 'type="tel"'))}
     ${isStaff() && s.id ? field('Status', select('status', [['pending', 'Pending approval'], ['active', 'Active'], ['inactive', 'Inactive']], s.status)) : ''}
   </div>${field('Medical notes', `<textarea name="medical_notes" rows="2">${esc(s.medical_notes)}</textarea>`)}`;
@@ -31,9 +33,10 @@ async function list(view, query) {
   view.innerHTML = `<div class="page">
     <div class="row between wrap"><h1>${staff ? 'Swimmers' : state.user.role === 'parent' ? 'My swimmers' : 'My profile'}</h1>
       <div class="row gap wrap">
-        ${staff ? '<button class="btn" id="upload">⬆ Upload Excel</button>' : ''}
-        ${staff || state.user.role === 'parent' ? `<button class="btn primary" id="add">+ ${staff ? 'Add swimmer' : 'Register another child'}</button>` : ''}
+        ${staff && !clubPending() ? '<button class="btn" id="upload">⬆ Upload Excel</button>' : ''}
+        ${(staff && !clubPending()) || state.user.role === 'parent' ? `<button class="btn primary" id="add">+ ${staff ? 'Add swimmer' : 'Register another child'}</button>` : ''}
       </div></div>
+    ${clubPending() ? '<div class="notice">Your club is waiting for approval by the Meet Director. You can add swimmers once it is approved.</div>' : ''}
     ${staff ? `<div class="filters row gap wrap">
       <input type="search" id="q" placeholder="Search by name…" aria-label="Search swimmers">
       <div class="seg small">${[['', 'All'], ['pending', 'Pending'], ['active', 'Active'], ['inactive', 'Inactive']].map(([v, l]) =>
@@ -44,7 +47,7 @@ async function list(view, query) {
     $('#list', view).innerHTML = f.length ? `<div class="table-wrap"><table class="table responsive"><thead><tr><th>Name</th><th>Age</th><th>Gender</th><th>Team</th><th>Coach</th><th>Status</th>${staff ? '<th></th>' : ''}</tr></thead><tbody>
       ${f.map((s) => `<tr><td data-l="Name"><a href="#/swimmers/${s.id}"><b>${esc(s.first_name)} ${esc(s.last_name)}</b></a></td><td data-l="Age">${s.age}</td><td data-l="Gender">${s.gender === 'M' ? 'Male' : 'Female'}</td>
         <td data-l="Team">${esc(s.team_name || '–')}</td><td data-l="Coach">${esc(s.coach_name || '–')}</td><td data-l="Status">${badge(s.status, s.status)}</td>
-        ${staff ? `<td class="right">${s.status === 'pending' ? `<button class="btn small primary" data-approve="${s.id}">Approve</button>` : ''}</td>` : ''}</tr>`).join('')}
+        ${staff ? `<td class="right">${s.status === 'pending' && !clubPending() ? `<button class="btn small primary" data-approve="${s.id}">Approve</button>` : ''}</td>` : ''}</tr>`).join('')}
     </tbody></table></div><p class="muted">${f.length} swimmer${f.length === 1 ? '' : 's'}</p>` : empty(status === 'pending' ? 'No registrations waiting for approval.' : 'No swimmers found.');
     $$('[data-approve]', view).forEach((b) => b.addEventListener('click', async () => {
       await api(`/swimmers/${b.dataset.approve}`, { method: 'PUT', body: { status: 'active' } }); toast('Swimmer approved'); render(view, { query });
@@ -55,14 +58,13 @@ async function list(view, query) {
   $('#add', view)?.addEventListener('click', async () => modal(staff ? 'Add swimmer' : 'Register a swimmer', await swimmerForm(), {
     wide: true, onSubmit: async (d) => { await api('/swimmers', { method: 'POST', body: d }); toast(staff ? 'Swimmer added' : 'Registration sent for approval'); render(view, { query }); },
   }));
-  $('#upload', view)?.addEventListener('click', () => importDialog({
+  if (query.get('new') && $('#add', view)) $('#add', view).click();
+  $('#upload', view)?.addEventListener('click', () => (state.user.role !== 'admin' ? swimmerUpload(() => render(view, { query })) : importDialog({
     title: 'Upload swimmers from Excel', endpoint: '/import/swimmers', templateUrl: '/api/import/swimmers/template.xlsx',
-    intro: state.user.role === 'coach'
-      ? 'Upload a sheet with one swimmer per row. Swimmers are added to your team as active.'
-      : 'Upload a sheet with one swimmer per row. Missing teams are created, and existing swimmers (same name and date of birth) are updated.',
+    intro: 'Fill the "Swimmers" sheet (one swimmer per row). Optionally fill the "Club" sheet to create or update a club with its details and a Club Admin login; swimmers with an empty Team column join that club. Missing teams are created, and existing swimmers (same name and date of birth) are updated.',
     columns: [['first_name', 'First'], ['last_name', 'Last'], ['dob', 'DOB'], ['gender', 'Gender'], ['team', 'Team'], ['parent_email', 'Parent email']],
     onDone: () => render(view, { query }),
-  }));
+  })));
 }
 
 // Simple SVG line chart of times for one event (lower is better).

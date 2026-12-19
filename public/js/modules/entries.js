@@ -7,9 +7,9 @@ export async function render(view, { query }) {
   const open = comps.filter((c) => c.status !== 'draft');
   const cid = Number(query.get('c')) || open.find((c) => c.status === 'entries_open')?.id || open[0]?.id;
   const sid = Number(query.get('s')) || swimmers[0]?.id;
-  const staff = ['admin', 'operator', 'coach'].includes(state.user.role);
+  const staff = ['admin', 'operator', 'coach', 'club'].includes(state.user.role);
   view.innerHTML = `<div class="page"><h1>Event entries</h1>
-    ${!open.length ? empty('No competitions are open yet.') : !swimmers.length ? empty('No approved swimmers yet. Entries are possible once a coach approves the registration.') : `
+    ${!open.length ? empty('No competitions are open yet.') : !swimmers.length ? empty('No approved swimmers yet. Entries are possible once your club admin, coach or the meet director approves the registration.') : `
     <div class="card row gap wrap pickers">
       ${field('Competition', select('c', open.map((c) => [c.id, `${c.name} (${STATUS_LABEL[c.status]})`]), cid, 'id="pc"'))}
       ${field('Swimmer', select('s', swimmers.map((s) => [s.id, `${s.first_name} ${s.last_name} (${s.age})`]), sid, 'id="ps"'))}
@@ -66,7 +66,7 @@ async function drawSwimmer(box, cid, sid) {
 async function drawTeam(box, cid) {
   const [rows, comp, teams] = await Promise.all([api(`/competitions/${cid}/entries`), api(`/competitions/${cid}`), api('/teams')]);
   const relays = comp.events.filter((e) => e.is_relay);
-  box.innerHTML = `<div class="card"><div class="row between wrap"><h2>${state.user.role === 'coach' ? 'My team\'s entries' : 'All entries'} (${rows.length})</h2>
+  box.innerHTML = `<div class="card"><div class="row between wrap"><h2>${['coach', 'club'].includes(state.user.role) ? 'My club\'s entries' : 'All entries'} (${rows.length})</h2>
     ${relays.length ? '<button class="btn small" id="relay">+ Relay team entry</button>' : ''}</div>
     ${rows.length ? `<div class="table-wrap short"><table class="table small"><thead><tr><th>Event</th><th>Swimmer / team</th><th>Team</th><th>Seed</th></tr></thead><tbody>
       ${rows.map((x) => `<tr><td>${esc(x.event)}</td><td>${esc(x.name)}${!x.swimmer_id ? ` <button class="btn small ghost" data-order="${x.id}" data-team="${x.team_id}" data-name="${esc(x.name)}">Relay order</button>` : ''}</td><td>${esc(x.team_name || '')}</td><td>${esc(x.seed_time || 'NT')}</td></tr>`).join('')}</tbody></table></div>` : empty('No entries yet.')}</div>`;
@@ -84,7 +84,7 @@ async function drawTeam(box, cid) {
   }));
   $('#relay', box)?.addEventListener('click', () => modal('Relay team entry', `<div class="grid2">
       ${field('Relay event', select('event_id', relays.map((e) => [e.id, `#${e.number} ${e.name}`]), relays[0].id))}
-      ${state.user.role !== 'coach' ? field('Team', select('team_id', teams.map((t) => [t.id, t.name]), '')) : ''}
+      ${!['coach', 'club'].includes(state.user.role) ? field('Team', select('team_id', teams.map((t) => [t.id, t.name]), '')) : ''}
       ${field('Relay name', select('relay_name', [['A', 'A team'], ['B', 'B team'], ['C', 'C team']], 'A'))}
       ${field('Seed time', input('seed_time', '', 'placeholder="mm:ss.hh, e.g. 02:05.40" inputmode="decimal"'))}</div>`, {
     onSubmit: async (f) => { await api(`/competitions/${cid}/relay-entries`, { method: 'POST', body: f }); toast('Relay entered'); drawTeam(box, cid); },

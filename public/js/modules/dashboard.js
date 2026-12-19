@@ -22,12 +22,12 @@ export async function render(view) {
     view.innerHTML = `<div class="page">
       <section class="hero"><h1>Swim meets, run simply.</h1>
         <p>Register swimmers, enter events, run the meet from the pool deck and follow results live on any phone.</p>
-        <div class="row gap"><a class="btn primary" href="#/live">Follow live results</a><a class="btn light" href="#/register">Register a swimmer</a><a class="btn light" href="#/login">Log in</a></div></section>
+        <div class="row gap"><a class="btn primary" href="#/live">Follow live results</a><a class="btn light" href="#/register">Register a swimmer</a><a class="btn light" href="#/register-club">Register a club</a><a class="btn light" href="#/login">Log in</a></div></section>
       <h2>Competitions</h2>${comps.length ? `<div class="cards">${comps.map((c) => compCard(c)).join('')}</div>` : empty('No competitions yet.')}</div>`;
     return;
   }
   let top = '';
-  if (['admin', 'operator', 'coach'].includes(u.role)) {
+  if (['admin', 'operator', 'coach', 'club'].includes(u.role)) {
     const [all, pending] = await Promise.all([api('/swimmers'), api('/swimmers?status=pending')]);
     top = `<div class="stats">
       <a class="stat" href="#/swimmers"><b>${all.filter((s) => s.status === 'active').length}</b><span>Active swimmers</span></a>
@@ -35,6 +35,15 @@ export async function render(view) {
       <a class="stat" href="${u.role === 'admin' ? '#/competitions' : u.role === 'operator' ? '#/meet' : '#/entries'}"><b>${comps.length}</b><span>Competitions</span></a>
       <a class="stat" href="#/entries"><b>${comps.filter((c) => c.status === 'entries_open').length}</b><span>Open for entries</span></a></div>`;
     if (u.role === 'operator') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/meet">🏁 Meet manager</a><a class="btn" href="#/entries">📝 Entries</a><a class="btn" href="#/clerk">📋 Clerk of course</a><a class="btn" href="#/reports">🖨️ Reports</a></div>`;
+    if (u.role === 'club' || u.role === 'coach') {
+      const c = state.club;
+      if (c && c.status !== 'active') top = `<div class="notice">${esc(c.name)} is waiting for approval by the Meet Director. <a href="#/club">My club</a></div>` + top;
+      top += `<div class="row gap wrap quick"><a class="btn primary" href="#/club">🏢 My club</a><a class="btn" href="#/swimmers">🏊 Swimmers</a><a class="btn" href="#/entries">📝 Enter events</a></div>`;
+    }
+    if (u.role === 'admin') {
+      const pendingClubs = (await api('/teams')).filter((t) => t.status === 'pending');
+      if (pendingClubs.length) top = `<div class="notice">${pendingClubs.length} club registration${pendingClubs.length === 1 ? '' : 's'} waiting for approval: ${pendingClubs.map((t) => esc(t.name)).join(', ')}. <a href="#/users">Review in Users & teams</a></div>` + top;
+    }
     if (u.role === 'admin') top += `<div class="row gap wrap quick"><a class="btn primary" href="#/users?new=1">👤 Create a login (referee, timekeeper, coach…)</a><a class="btn primary" href="#/competitions">⚙️ Set up a competition</a><a class="btn" href="#/meet">🏁 Meet manager</a><a class="btn" href="#/users">👥 Users & teams</a><a class="btn" href="#/certificates">🏅 Certificates</a></div>`;
   } else if (OFFICIAL[u.role]) {
     const [icon, label, href, text] = OFFICIAL[u.role];
@@ -48,6 +57,6 @@ export async function render(view) {
   const open = comps.filter((c) => c.status === 'entries_open');
   view.innerHTML = `<div class="page"><h1>Hello, ${esc(u.name.split(' ')[0])}</h1>${top}
     <h2>Competitions</h2>${comps.length ? `<div class="cards">${comps.map((c) => compCard(c,
-      c.status === 'entries_open' && ['admin', 'operator', 'coach', 'swimmer', 'parent'].includes(u.role) ? `<a class="btn small primary" href="#/entries?c=${c.id}">Enter events</a>` : '')).join('')}</div>` : empty('No competitions yet.')}
+      c.status === 'entries_open' && ['admin', 'operator', 'coach', 'club', 'swimmer', 'parent'].includes(u.role) ? `<a class="btn small primary" href="#/entries?c=${c.id}">Enter events</a>` : '')).join('')}</div>` : empty('No competitions yet.')}
     ${open.length && (u.role === 'swimmer' || u.role === 'parent') ? '' : ''}</div>`;
 }

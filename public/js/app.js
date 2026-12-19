@@ -14,10 +14,12 @@ import * as reports from './modules/reports.js';
 import * as referee from './modules/referee.js';
 import * as clerk from './modules/clerk.js';
 import * as judge from './modules/judge.js';
+import * as club from './modules/club.js';
 
-export const state = { user: null };
+export const state = { user: null, club: null };
 
-const ALL = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'swimmer', 'parent'];
+const ALL = ['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge', 'coach', 'club', 'swimmer', 'parent'];
+const TEAM = ['coach', 'club'];
 // path pattern, module, roles allowed (null = public), nav label
 const routes = [
   ['/', dashboard, null, 'Home', '🏠'],
@@ -25,6 +27,8 @@ const routes = [
   ['/live/:id', live, null],
   ['/login', auth, null],
   ['/register', auth, null],
+  ['/register-club', auth, null],
+  ['/club', club, TEAM, 'My club', '🏢'],
   ['/competitions', config, ['admin'], 'Competition setup', '⚙️'],
   ['/competitions/:id', config, ['admin']],
   ['/meet', meet, ['admin', 'operator'], 'Meet manager', '🏁'],
@@ -33,11 +37,11 @@ const routes = [
   ['/referee', referee, ['admin', 'referee'], 'Referee', '⚖️'],
   ['/clerk', clerk, ['admin', 'operator', 'clerk'], 'Clerk of course', '📋'],
   ['/judge', judge, ['judge', 'referee'], 'Stroke judge', '👁️'],
-  ['/swimmers', swimmers, ['admin', 'operator', 'coach', 'parent', 'swimmer'], 'Swimmers', '🏊'],
-  ['/swimmers/:id', swimmers, ['admin', 'operator', 'coach', 'parent', 'swimmer']],
-  ['/entries', entries, ['admin', 'operator', 'coach', 'parent', 'swimmer'], 'Event entries', '📝'],
+  ['/swimmers', swimmers, ['admin', 'operator', ...TEAM, 'parent', 'swimmer'], 'Swimmers', '🏊'],
+  ['/swimmers/:id', swimmers, ['admin', 'operator', ...TEAM, 'parent', 'swimmer']],
+  ['/entries', entries, ['admin', 'operator', ...TEAM, 'parent', 'swimmer'], 'Event entries', '📝'],
   ['/reports', reports, null, 'Reports', '🖨️'],
-  ['/certificates', certs, ['admin', 'operator', 'coach', 'swimmer', 'parent'], 'Certificates', '🏅'],
+  ['/certificates', certs, ['admin', 'operator', ...TEAM, 'swimmer', 'parent'], 'Certificates', '🏅'],
   ['/users', users, ['admin'], 'Users & teams', '👥'],
   ['/account', auth, ALL],
 ];
@@ -56,17 +60,17 @@ function match(path) {
 function renderChrome() {
   const u = state.user;
   $('#userBox').innerHTML = u
-    ? `<a href="#/account" class="user-chip" title="My account"><span class="avatar">${esc(u.name[0] || '?')}</span><span class="who"><b>${esc(u.name)}</b><small>${esc(ROLE_LABEL[u.role])}</small></span></a>`
+    ? `<a href="#/account" class="user-chip" title="My account"><span class="avatar">${esc(u.name[0] || '?')}</span><span class="who"><b>${esc(u.name)}</b><small>${esc(ROLE_LABEL[u.role])}${state.club && ['club', 'coach'].includes(u.role) ? ' · ' + esc(state.club.name) : ''}</small></span></a>`
     : `<a class="btn small" href="#/login">Log in</a>`;
   const cur = location.hash.slice(1) || '/';
   $('#sidenav').innerHTML = routes
     .filter(([, , roles, label]) => label && (!roles || (u && roles.includes(u.role))))
     .map(([p, , , label, icon]) => `<a href="#${p}" class="${cur === p || (p !== '/' && cur.startsWith(p + '/')) ? 'active' : ''}"><span>${icon}</span>${esc(label)}</a>`)
     .join('') + (u ? `<button class="navlink" id="logoutBtn"><span>🚪</span>Log out</button>`
-    : `<a href="#/login"><span>🔑</span>Log in</a><a href="#/register"><span>✍️</span>Register a swimmer</a>`);
+    : `<a href="#/login"><span>🔑</span>Log in</a><a href="#/register"><span>✍️</span>Register a swimmer</a><a href="#/register-club"><span>🏢</span>Register a club</a>`);
   $('#logoutBtn')?.addEventListener('click', async () => {
     await api('/auth/logout', { method: 'POST' });
-    state.user = null; location.hash = '#/'; toast('Logged out');
+    state.user = null; state.club = null; location.hash = '#/'; toast('Logged out');
   });
 }
 
@@ -88,7 +92,7 @@ export async function route() {
   window.scrollTo(0, 0);
 }
 
-export async function refreshUser() { state.user = (await api('/auth/me')).user; }
+export async function refreshUser() { const me = await api('/auth/me'); state.user = me.user; state.club = me.club; }
 
 $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));

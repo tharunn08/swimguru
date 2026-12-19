@@ -91,6 +91,7 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14p
 .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #e9eef3; color: #3b4a58; text-transform: capitalize; white-space: nowrap; }
 .badge.active, .badge.entries_open, .badge.official, .badge.OK { background: #dff3e7; color: var(--ok); }
 .badge.pending, .badge.in_progress, .badge.running { background: #fff0d6; color: var(--warn); }
+.badge.club { background: #e0f4f4; color: #0b6b6b; } .badge.rejected { background: #fde7e7; color: #a3262a; }
 .badge.seeded, .badge.entries_closed, .badge.coach { background: #e3f0fb; color: var(--blue); }
 .badge.inactive, .badge.finished { background: #eee; color: #666; } .badge.admin { background: #ede4fb; color: #5b2bb5; } .badge.timekeeper { background: #fde7e7; color: #a3262a; }
 .pill { background: #e3f0fb; color: var(--blue); padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: .85rem; }

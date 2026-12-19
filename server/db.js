@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin','operator','referee','clerk','timekeeper','judge','coach','swimmer','parent')),
+  role TEXT NOT NULL CHECK (role IN ('admin','operator','referee','clerk','timekeeper','judge','coach','club','swimmer','parent')),
   team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
   created_at TEXT DEFAULT (datetime('now'))
 );
@@ -173,17 +173,27 @@ CREATE TABLE IF NOT EXISTS result_log (
 
 // --- Migrations for databases created by earlier versions ---
 (function migrate() {
+  // Users role list: rebuild the table when a role is missing from its CHECK constraint (v1.2 officials, v1.5 club admin).
+  const ROLE_CHECK = "role IN ('admin','operator','referee','clerk','timekeeper','judge','coach','club','swimmer','parent')";
   const usersSql = db.prepare(`SELECT sql FROM sqlite_master WHERE name = 'users'`).get().sql;
-  if (!usersSql.includes("'referee'")) {
+  if (!usersSql.includes("'club'")) {
     db.exec('PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON; BEGIN;');
     db.exec('ALTER TABLE users RENAME TO users_old;');
-    db.exec(usersSql.replace("role IN ('admin','coach','timekeeper','swimmer','parent')", "role IN ('admin','operator','referee','clerk','timekeeper','judge','coach','swimmer','parent')")
-      .replace("role IN ('admin','coach','swimmer','parent')", "role IN ('admin','operator','referee','clerk','timekeeper','judge','coach','swimmer','parent')"));
+    db.exec(usersSql.replace(/role IN \([^)]*\)/, ROLE_CHECK));
     db.exec('INSERT INTO users SELECT * FROM users_old; DROP TABLE users_old; COMMIT; PRAGMA legacy_alter_table = OFF; PRAGMA foreign_keys = ON;');
   }
   const cols = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
   if (!cols.includes('scratched')) db.exec('ALTER TABLE entries ADD COLUMN scratched INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('timed_by')) db.exec('ALTER TABLE entries ADD COLUMN timed_by INTEGER REFERENCES users(id) ON DELETE SET NULL; ALTER TABLE entries ADD COLUMN timed_at TEXT;');
+  // Clubs (v1.5): self-registered clubs wait for the Meet Director's approval.
+  const teamCols = db.prepare('PRAGMA table_info(teams)').all().map((c) => c.name);
+  const addTeam = (col, def) => { if (!teamCols.includes(col)) db.exec(`ALTER TABLE teams ADD COLUMN ${col} ${def}`); };
+  addTeam('status', "TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('pending','active','rejected'))");
+  addTeam('contact_name', 'TEXT');
+  addTeam('email', 'TEXT');
+  addTeam('phone', 'TEXT');
+  addTeam('city', 'TEXT');
+  addTeam('created_at', 'TEXT');
 })();
 
 function all(sql, ...p) { return db.prepare(sql).all(...p); }

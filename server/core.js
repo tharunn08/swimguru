@@ -119,6 +119,16 @@ const ROLES = {
 
 const nz = (v) => (v === undefined || v === '' ? null : v);
 
+// Coaches and club admins manage their own club's swimmers, entries and relays.
+const isTeamRole = (u) => !!u && (u.role === 'coach' || u.role === 'club');
+// A self-registered club must be approved by the Meet Director before its admin can add swimmers or enter events.
+function requireActiveClub(user) {
+  if (user.role !== 'club') return;
+  const t = user.team_id && get('SELECT status FROM teams WHERE id = ?', user.team_id);
+  if (!t) throw new HttpError(403, 'Your login is not linked to a club.');
+  if (t.status !== 'active') throw new HttpError(403, 'Your club is waiting for approval by the Meet Director.');
+}
+
 // --- Live updates (Server-Sent Events) ---
 const clients = new Set();
 function sseHandler(req, res) {
@@ -140,5 +150,5 @@ function broadcast(competitionId, type, data = {}) {
 module.exports = {
   hashPassword, verifyPassword, createSession, destroySession, sessionMiddleware,
   requireAuth, requireRole, HttpError, bad, notFound, forbidden, h,
-  parseTime, formatTime, ageOn, nz, ROLES, sseHandler, broadcast,
+  parseTime, formatTime, ageOn, nz, ROLES, sseHandler, broadcast, isTeamRole, requireActiveClub,
 };

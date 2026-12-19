@@ -85,7 +85,7 @@ export const check = (name, label, checked, attrs = '') =>
 export const TYPE_LABEL = { inhouse: 'In-house', club: 'Club', state: 'State', invitation: 'Invitation' };
 export const STATUS_LABEL = { draft: 'Draft', entries_open: 'Entries open', entries_closed: 'Entries closed', running: 'Meet in progress', finished: 'Finished' };
 export const EV_STATUS = { scheduled: 'Scheduled', seeded: 'Seeded', in_progress: 'In progress', official: 'Official' };
-export const ROLE_LABEL = { admin: 'Meet Director', operator: 'Results Operator', referee: 'Meet Referee', clerk: 'Clerk of Course', timekeeper: 'Lane Timekeeper', judge: 'Stroke Judge', coach: 'Coach / Team Admin', swimmer: 'Swimmer', parent: 'Parent' };
+export const ROLE_LABEL = { admin: 'Meet Director', operator: 'Results Operator', referee: 'Meet Referee', clerk: 'Clerk of Course', timekeeper: 'Lane Timekeeper', judge: 'Stroke Judge', coach: 'Coach', club: 'Club Admin', swimmer: 'Swimmer', parent: 'Parent' };
 export const badge = (text, kind = '') => `<span class="badge ${kind}">${esc(text)}</span>`;
 export const empty = (msg) => `<div class="empty">${esc(msg)}</div>`;
 export const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -119,7 +119,10 @@ export function importDialog({ title, endpoint, templateUrl, intro, columns, onD
       payload = { filename: f.name, data: await fileToBase64(f) };
       const r = await send(false);
       const s = r.summary;
-      pv.innerHTML = `<div class="import-summary"><b>${s.total}</b> rows · <b class="ok">${s.valid}</b> ready · <b class="${s.invalid ? 'err' : ''}">${s.invalid}</b> with problems</div>
+      const c = r.club;
+      const clubLine = c ? `<div class="import-summary">Club sheet: <b>${esc(c.name || '–')}</b> · ${c.errors?.length ? `<b class="err">${esc(c.errors.join('; '))}</b>` : esc(c.action === 'new' ? 'new club' : 'club details updated')}
+        ${[c.code, c.city, c.contact_name, c.email, c.phone].filter(Boolean).map(esc).join(' · ')}${c.admin_email ? ` · club admin login: ${esc(c.admin_email)}` : ''}</div>` : '';
+      pv.innerHTML = `${clubLine}<div class="import-summary"><b>${s.total}</b> rows · <b class="ok">${s.valid}</b> ready · <b class="${s.invalid ? 'err' : ''}">${s.invalid}</b> with problems</div>
         <div class="table-wrap short"><table class="table small"><thead><tr><th>Row</th>${columns.map(([, l]) => `<th>${esc(l)}</th>`).join('')}<th>Status</th></tr></thead><tbody>
         ${r.rows.map((x) => `<tr class="${x.errors.length ? 'row-err' : ''}"><td>${x.row}</td>${columns.map(([k]) => `<td>${esc(x[k] ?? '')}</td>`).join('')}
           <td>${x.errors.length ? esc(x.errors.join('; ')) : esc(x.action)}</td></tr>`).join('')}</tbody></table></div>

@@ -1,12 +1,12 @@
 // Module: event subscriptions (entries) with the competition's entry conditions enforced.
 const express = require('express');
 const { all, get, run } = require('../db');
-const { requireAuth, requireRole, h, bad, notFound, forbidden, nz, parseTime, formatTime, ageOn, broadcast } = require('../core');
+const { requireAuth, requireRole, h, bad, notFound, forbidden, nz, parseTime, formatTime, ageOn, broadcast, isTeamRole, requireActiveClub } = require('../core');
 const { loadComp, listEvents, eventName } = require('./competitions');
 const { canSee, canManage } = require('./swimmers');
 
 const r = express.Router();
-const isStaff = (u) => ['admin', 'operator', 'coach'].includes(u.role);
+const isStaff = (u) => ['admin', 'operator', 'coach', 'club'].includes(u.role);
 const isResults = (u) => u.role === 'admin' || u.role === 'operator';
 
 // Returns null if the swimmer may enter the event, otherwise the reason they can't.
@@ -17,7 +17,7 @@ function entryProblem(comp, ev, swimmer, seedMs, user, { ignoreExisting = false 
     if (comp.status !== 'entries_open') return 'Entries are not open for this competition.';
     if (comp.entry_open && today < comp.entry_open) return `Entries open on ${comp.entry_open}.`;
     if (comp.entry_close && today > comp.entry_close) return `Entries closed on ${comp.entry_close}.`;
-    if (!isStaff(user) && !rules.allow_self_entry) return 'Entries for this competition are made by coaches.';
+    if (!isStaff(user) && !rules.allow_self_entry) return 'Entries for this competition are made by your coach or club admin.';
   }
   if (ev.is_relay) return 'Relay entries are made by coaches for a team.';
   if (swimmer.status !== 'active') return 'Swimmer registration is not approved yet.';
@@ -86,7 +86,7 @@ r.get('/competitions/:id/entries', requireAuth, h((req, res) => {
   if (!['admin', 'operator', 'referee', 'clerk', 'timekeeper', 'judge'].includes(u.role)) {
     rows = rows.filter((x) => (x.swimmer_id
       ? canSee(u, { team_id: x.s_team, coach_id: x.coach_id, user_id: x.user_id, parent_user_id: x.parent_user_id })
-      : u.role === 'coach' && x.team_id === u.team_id));
+      : isTeamRole(u) && x.team_id === u.team_id));
   }
   res.json(rows.map((x) => ({
     id: x.id, event_id: x.event_id, swimmer_id: x.swimmer_id, team_id: x.team_id, team_name: x.team_name,
@@ -101,8 +101,9 @@ r.post('/competitions/:id/entries', requireAuth, h((req, res) => {
   const comp = loadComp(req.params.id);
   const b = req.body || {};
   const s = loadSwimmerFor(req.user, b.swimmer_id);
-  if (!['admin', 'operator', 'coach', 'swimmer', 'parent'].includes(req.user.role)) throw forbidden();
-  if (req.user.role === 'coach' && !canManage(req.user, s)) throw forbidden();
+  if (!['admin', 'operator', 'coach', 'club', 'swimmer', 'parent'].includes(req.user.role)) throw forbidden();
+  if (isTeamRole(req.user) && !canManage(req.user, s)) throw forbidden();
+  requireActiveClub(req.user);
   const ev = get('SELECT * FROM events WHERE id = ? AND competition_id = ?', b.event_id, comp.id);
   if (!ev) throw notFound('Event not found.');
   const seed = parseTime(b.seed_time);
@@ -114,12 +115,13 @@ r.post('/competitions/:id/entries', requireAuth, h((req, res) => {
   res.json({ id: Number(info.lastInsertRowid) });
 }));
 
-r.post('/competitions/:id/relay-entries', requireRole('admin', 'operator', 'coach'), h((req, res) => {
+r.post('/competitions/:id/relay-entries', requireRole('admin', 'operator', 'coach', 'club'), h((req, res) => {
+  requireActiveClub(req.user);
   const comp = loadComp(req.params.id);
   const b = req.body || {};
   const ev = get('SELECT * FROM events WHERE id = ? AND competition_id = ?', b.event_id, comp.id);
   if (!ev || !ev.is_relay) throw bad('Choose a relay event.');
-  const team = req.user.role === 'coach' ? req.user.team_id : nz(b.team_id);
+  const team = isTeamRole(req.user) ? req.user.team_id : nz(b.team_id);
   if (!team) throw bad('Choose a team.');
   if (!isResults(req.user) && comp.status !== 'entries_open') throw bad('Entries are not open for this competition.');
   const info = run('INSERT INTO entries (event_id, team_id, relay_name, seed_time_ms, created_by) VALUES (?,?,?,?,?)',
@@ -136,8 +138,8 @@ r.delete('/entries/:id', requireAuth, h((req, res) => {
     if (comp.status !== 'entries_open') throw bad('Entries are closed; ask the meet manager to withdraw.');
     if (en.swimmer_id) {
       const s = get('SELECT * FROM swimmers WHERE id = ?', en.swimmer_id);
-      if (!canSee(req.user, s) || !['coach', 'swimmer', 'parent'].includes(req.user.role)) throw forbidden();
-    } else if (!(req.user.role === 'coach' && req.user.team_id === en.team_id)) throw forbidden();
+      if (!canSee(req.user, s) || !['coach', 'club', 'swimmer', 'parent'].includes(req.user.role)) throw forbidden();
+    } else if (!(isTeamRole(req.user) && req.user.team_id === en.team_id)) throw forbidden();
   }
   run('DELETE FROM entries WHERE id = ?', en.id);
   broadcast(comp.id, 'entries');

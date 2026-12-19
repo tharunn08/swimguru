@@ -43,7 +43,7 @@ function parse(t) { return t && { ...t, design: { ...DEFAULT_DESIGN, ...JSON.par
 
 r.get('/certificate-templates', requireAuth, h((req, res) => {
   let list = all('SELECT * FROM certificate_templates ORDER BY id').map(parse);
-  if (!['admin', 'operator', 'coach'].includes(req.user.role)) list = list.filter((t) => t.design.winner_choice && t.design.layout !== 'preprinted');
+  if (!['admin', 'operator', 'coach', 'club'].includes(req.user.role)) list = list.filter((t) => t.design.winner_choice && t.design.layout !== 'preprinted');
   res.json({ default_design: DEFAULT_DESIGN, layouts: LAYOUTS, templates: list });
 }));
 
@@ -92,7 +92,7 @@ r.delete('/certificate-templates/:id', requireRole('admin'), h((req, res) => {
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
 // Recipients: placed swimmers (top N) or every finisher (participation).
-r.get('/competitions/:id/certificates', requireRole('admin', 'operator', 'coach'), h((req, res) => {
+r.get('/competitions/:id/certificates', requireRole('admin', 'operator', 'coach', 'club'), h((req, res) => {
   const comp = loadComp(req.params.id);
   const top = Math.max(0, parseInt(req.query.top, 10) || 3);
   const mode = req.query.mode === 'participation' ? 'participation' : 'placed';
@@ -101,7 +101,7 @@ r.get('/competitions/:id/certificates', requireRole('admin', 'operator', 'coach'
     for (const x of ev.results) {
       if (x.result_status !== 'OK') continue;
       if (mode === 'placed' && !(x.place && x.place <= top)) continue;
-      if (req.user.role === 'coach' && x.team_id !== req.user.team_id) continue;
+      if ((req.user.role === 'coach' || req.user.role === 'club') && x.team_id !== req.user.team_id) continue;
       out.push({
         name: x.name, team: x.team || '', event: ev.name, event_number: ev.number, place: x.place,
         place_text: x.place ? ordinal(x.place) : '', time: x.result, competition: comp.name, venue: comp.venue || '',

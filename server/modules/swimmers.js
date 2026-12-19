@@ -1,7 +1,7 @@
 // Module: swimmer registration, profiles, and coach-recorded progress.
 const express = require('express');
 const { all, get, run } = require('../db');
-const { requireAuth, requireRole, h, bad, notFound, forbidden, nz, parseTime, formatTime, ageOn } = require('../core');
+const { requireAuth, requireRole, h, bad, notFound, forbidden, nz, parseTime, formatTime, ageOn, requireActiveClub } = require('../core');
 
 const r = express.Router();
 
@@ -10,6 +10,7 @@ function scope(user) {
   switch (user.role) {
     case 'admin': case 'operator': return { where: '1=1', params: [] };
     case 'coach': return { where: '(s.team_id = ? OR s.coach_id = ?)', params: [user.team_id ?? -1, user.id] };
+    case 'club': return { where: 's.team_id = ?', params: [user.team_id ?? -1] };
     case 'swimmer': return { where: 's.user_id = ?', params: [user.id] };
     case 'parent': return { where: 's.parent_user_id = ?', params: [user.id] };
   }
@@ -20,11 +21,12 @@ function canSee(user, s) {
   if (!s) return false;
   if (user.role === 'admin' || user.role === 'operator') return true;
   if (user.role === 'coach') return (user.team_id && s.team_id === user.team_id) || s.coach_id === user.id;
+  if (user.role === 'club') return !!user.team_id && s.team_id === user.team_id;
   if (user.role === 'swimmer') return s.user_id === user.id;
   if (user.role === 'parent') return s.parent_user_id === user.id;
   return false;
 }
-const canManage = (user, s) => (user.role === 'admin' || user.role === 'coach') && canSee(user, s);
+const canManage = (user, s) => ['admin', 'coach', 'club'].includes(user.role) && canSee(user, s);
 // Results operators can see every swimmer (to make entries) but don't edit profiles or progress.
 
 function decorate(s) {
@@ -68,13 +70,17 @@ r.get('/swimmers/:id', requireAuth, h((req, res) => {
   res.json({ swimmer: decorate(s), progress, results, personal_bests: Object.values(pb), can_manage: canManage(req.user, s) });
 }));
 
-// Coaches/managers add a swimmer directly (active). Parents add another child (pending).
-r.post('/swimmers', requireRole('admin', 'coach', 'parent'), h((req, res) => {
+// Coaches/club admins/managers add a swimmer directly (active). Parents add another child (pending).
+r.post('/swimmers', requireRole('admin', 'coach', 'club', 'parent'), h((req, res) => {
   const b = req.body || {};
   if (!b.first_name || !b.last_name || !b.dob || !['M', 'F'].includes(b.gender))
     throw bad('First name, last name, date of birth and gender are required.');
+  requireActiveClub(req.user);
   const isStaff = req.user.role !== 'parent';
-  const team = isStaff ? (nz(b.team_id) ?? req.user.team_id ?? null) : nz(b.team_id);
+  // Club admins always add to their own club.
+  const team = req.user.role === 'club' ? req.user.team_id
+    : isStaff ? (nz(b.team_id) ?? req.user.team_id ?? null) : nz(b.team_id);
+  if (req.user.role === 'parent' && team && !get(`SELECT id FROM teams WHERE id = ? AND status = 'active'`, team)) throw bad('Choose a club from the list.');
   const info = run(`INSERT INTO swimmers (first_name, last_name, dob, gender, team_id, coach_id, parent_user_id, phone, medical_notes, status)
                     VALUES (?,?,?,?,?,?,?,?,?,?)`,
     b.first_name.trim(), b.last_name.trim(), b.dob, b.gender, team,
@@ -89,11 +95,13 @@ r.put('/swimmers/:id', requireAuth, h((req, res) => {
   if (!canSee(req.user, s)) throw notFound('Swimmer not found.');
   const b = req.body || {};
   const staff = canManage(req.user, s);
+  if (staff && req.user.role === 'club' && b.status && b.status !== s.status) requireActiveClub(req.user);
   const v = (k) => (b[k] === undefined ? s[k] : nz(b[k]));
+  const teamEditable = staff && req.user.role !== 'club'; // club admins can't move swimmers to another club
   run(`UPDATE swimmers SET first_name = ?, last_name = ?, dob = ?, gender = ?, phone = ?, medical_notes = ?,
        team_id = ?, coach_id = ?, status = ? WHERE id = ?`,
     v('first_name'), v('last_name'), v('dob'), v('gender'), v('phone'), v('medical_notes'),
-    staff ? v('team_id') : s.team_id, staff ? v('coach_id') : s.coach_id,
+    teamEditable ? v('team_id') : s.team_id, staff ? v('coach_id') : s.coach_id,
     staff && ['pending', 'active', 'inactive'].includes(b.status) ? b.status : s.status, s.id);
   res.json({ ok: true });
 }));
@@ -104,7 +112,7 @@ r.delete('/swimmers/:id', requireRole('admin'), h((req, res) => {
 }));
 
 // --- Progress (written by coaches, read by swimmer/parent) ---
-r.post('/swimmers/:id/progress', requireRole('admin', 'coach'), h((req, res) => {
+r.post('/swimmers/:id/progress', requireRole('admin', 'coach', 'club'), h((req, res) => {
   const s = get('SELECT * FROM swimmers WHERE id = ?', req.params.id);
   if (!canManage(req.user, s)) throw forbidden('You can only update progress for your own swimmers.');
   const b = req.body || {};
@@ -118,7 +126,7 @@ r.post('/swimmers/:id/progress', requireRole('admin', 'coach'), h((req, res) => 
   res.json({ id: Number(info.lastInsertRowid) });
 }));
 
-r.delete('/progress/:id', requireRole('admin', 'coach'), h((req, res) => {
+r.delete('/progress/:id', requireRole('admin', 'coach', 'club'), h((req, res) => {
   const p = get('SELECT * FROM progress WHERE id = ?', req.params.id);
   if (!p) throw notFound();
   const s = get('SELECT * FROM swimmers WHERE id = ?', p.swimmer_id);

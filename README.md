@@ -37,7 +37,8 @@ Set `NODE_ENV=production` behind HTTPS so login cookies are marked secure. Chang
 | Clerk of Course (`clerk@`) | Tablet / mobile | Scratch swimmers or mark DNS before the race |
 | Lane Timekeeper (`timer@` = lane 4, `timer1@`…`timer8@`) | Mobile | Start/stop watch and submit times for their assigned lane only |
 | Stroke Judge (`judge@`) | Mobile | Report infractions by lane; they stay pending until the referee decides |
-| Coach / Team Admin (`coach@`, `coach2@`) | Laptop / mobile | Their team's swimmers and progress, pre-meet entries, relay entries and relay orders |
+| Club Admin (registers the club) | Laptop / mobile | Their club's details, coach logins, swimmers (add, approve, Excel upload), event and relay entries |
+| Coach (`coach@`, `coach2@`) | Laptop / mobile | Their club's swimmers and progress, pre-meet entries, relay entries and relay orders |
 | Swimmer / Parent (`swimmer@`, `parent@`) | Mobile | Register, see progress, enter events, print own certificates |
 | Spectator | Mobile | No login: heat sheets, live results and reports |
 
@@ -48,7 +49,7 @@ override, DQ and scratch is written to a change log (Meet manager → Change log
 
 | Module | Server | Screen |
 |---|---|---|
-| Accounts, roles, teams | `server/modules/auth.js` | `public/js/modules/auth.js`, `users.js` |
+| Accounts, roles, clubs, club registration | `server/modules/auth.js` | `public/js/modules/auth.js`, `users.js`, `club.js` |
 | Swimmers & progress | `server/modules/swimmers.js` | `public/js/modules/swimmers.js` |
 | Competition configuration | `server/modules/competitions.js` | `public/js/modules/config.js` |
 | Event entries & entry conditions | `server/modules/entries.js` | `public/js/modules/entries.js` |
@@ -61,6 +62,15 @@ override, DQ and scratch is written to a change log (Meet manager → Change log
 Each server module is an Express router registered in `server/index.js`; each screen is registered in `public/js/app.js` with the roles allowed to open it.
 
 ## Feature notes
+
+**Clubs** – a club registers itself at `#/register-club` (club name, code, city, phone and the Club Admin login). New clubs wait for the
+Meet Director's approval in Users & teams. Approved clubs appear in the swimmer registration form ("Club you represent"); swimmers who pick a
+club are approved by that club's admin. The Club Admin manages the club under **My club**: club details, coach logins, Excel upload of swimmers,
+and event entries for the club's swimmers. Swimmers and parents can also enter events themselves when the competition allows self-entry.
+
+**Club Excel upload** – the template has a **Swimmers** sheet and a **Club** sheet. Club admins update their club's details and add or update
+their swimmers. The Meet Director can upload a whole club at once: the Club sheet creates or updates the club (approved), creates a Club Admin
+login from Club Admin Email, and swimmers with an empty Team column join that club.
 
 **Competition setup** – type (in-house, club, state, invitation), venue and dates, entry window, pool length/unit/width/depth, number of lanes,
 age groups (age taken on a set date), events (single or bulk across age groups and genders, day/session, optional qualifying time),
